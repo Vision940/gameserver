@@ -168,12 +168,9 @@ __gs_button() {
     ;;
     _click_) __gs_event raise "${GSW_BUTTON_EVENT["$id"]}" ;;
     _destroy_)
-      local id="$2"
       unset \
         'GSW_BUTTON_LABEL["$id"]' \
-        'GSW_BUTTON_EVENT["$id"]' \
-        'GSW_BTNMAN["$id"]' \
-        'GSW_BTNMAN_SEL["$id"]'
+        'GSW_BUTTON_EVENT["$id"]'
       __gs_node destroy "$id"
     ;;
     _render_)
@@ -187,7 +184,6 @@ __gs_button() {
           *) return 2 ;;
         esac
       done
-      shift $(( OPTIND - 1 ))
 
       local x=${GSN_X0["$id"]} y=${GSN_Y0["$id"]}
       local label="${GSW_BUTTON_LABEL["$id"]}"

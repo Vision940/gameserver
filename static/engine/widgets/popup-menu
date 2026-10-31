@@ -59,7 +59,8 @@ __gs_popup_menu() {
       while IFS= read -r btn; do
         [[ -z $btn ]] && continue
         #TODO: fix this -- probably need to check height of next-frame then reset state
-        local buttonSpr="${GS_CACHE}/sprites/${GSN_SPRITE["$btn"]}.rawspr"
+        #FIXME soon this is bad
+        local buttonSpr="${GS_CACHE}/assets/sprites/${GSN_SPRITE["$btn"]}.rawspr"
         __gs_sprite id-from-file "$buttonSpr"
         sprHeight="${GSS_ROWS["$REPLY"]}"
         y=$(( y0 + 3 + idx * (sprHeight + 1) ))
@@ -69,8 +70,6 @@ __gs_popup_menu() {
       done <<<"${GSW_BTNMAN["$id"]// /$'\n'}"
     ;;
     _render_) __gs_button_manager render "$id" ;;
-    #TODO: setup?
-    _setup_) : ;;
     _subscribe-defaults_) __gs_button_manager subscribe-defaults "$id" ;;
     *) __gs_node "$@" ;;
   esac

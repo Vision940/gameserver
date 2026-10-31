@@ -123,20 +123,20 @@ def game_common(name):
     return Response(script, mimetype="text/plain")
 
 
-@bp.route("/<name>-sprites.tar.gz")
-def get_sprites(name):
-    # Check that sprite dir exists
-    sprite_dir=f'static/games/{name}/sprites'
-    if not os.path.isdir(sprite_dir):
+@bp.route("/<name>-assets.tar.gz")
+def get_assets(name):
+    # Check that assets dir exists
+    asset_dir=f'static/games/{name}/assets'
+    if not os.path.isdir(asset_dir):
         abort(404, "Directory not found")
 
-    # Get tmp path for sprite .tar.gz
+    # Get tmp path for asset .tar.gz
     fd, tmp_path = tempfile.mkstemp(suffix=".tar.gz")
     os.close(fd)
 
-    # gzip sprites
+    # gzip assets
     with tarfile.open(tmp_path, "w:gz") as tar:
-        tar.add(sprite_dir, arcname=".")
+        tar.add(asset_dir, arcname=".")
 
     # Set up cleanup
     @after_this_request
@@ -144,11 +144,11 @@ def get_sprites(name):
         os.remove(tmp_path)
         return response
 
-    # Send out gzipped sprites
+    # Send out gzipped assets
     return send_file(
         tmp_path,
         as_attachment=True,
-        download_name=f"{name}-sprites.tar.gz",
+        download_name=f"{name}-assets.tar.gz",
         mimetype="application/gzip",
     )
 

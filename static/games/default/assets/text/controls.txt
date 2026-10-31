@@ -1,0 +1,20 @@
+ Cardinal and Diagonal Movement
+
+     w      k      8      ↑
+   a + d  h + l  4 + 6  ← + →
+     s      j      2      ↓
+
+           y u    7 9
+            x      x
+           b n    1 3
+
+             Events
+
+  Pause: Esc
+  Select: Enter
+
+          Mouse Control
+
+  Move: Move Mouse
+  Select: Left Mouse Click
+

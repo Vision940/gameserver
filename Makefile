@@ -1,5 +1,5 @@
 TARGET := $(word 2,$(MAKECMDGOALS))
-SPRITE_DIR := static/games/$(TARGET)/sprites
+SPRITE_DIR := static/games/$(TARGET)/assets/sprites
 TEST_DIR := dev/tests
 
 #TODO: add ascii to make ascii to sprite

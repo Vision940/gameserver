@@ -19,14 +19,17 @@ __gs_sprite() {
         else
           __gs_sprite_parser parse-spr "$file" || return 1
         fi
-      done < <(find ${GS_CACHE}/sprites -regex '.*\.\(raw\)\{0,1\}spr')
+      done < <(find ${GS_CACHE}/assets/sprites -regex '.*\.\(raw\)\{0,1\}spr')
     ;;
     _cleanup_) __gs_unset_vars_from_prefixes GSS_ ;;
     _exists_)
       local file="$2"
 
       # Find file based on input
-      $FUNCNAME find-file "$file"
+      $FUNCNAME find-file "$file" || {
+        __gs_errormsg "Could not find file from \"$file\""
+        return 1
+      }
       file="$REPLY"
 
       # Return appropriate id
@@ -34,7 +37,7 @@ __gs_sprite() {
       local sprId="$REPLY"
 
       [[ " ${GSS_RAWSPRS[@]} ${GSS_SPRS[@]} " =~ " $sprId " ]] || {
-        __gs_errormsg "Sprite id \"$sprId\" calculated in $FUNCNAME exists is not cached"
+        __gs_errormsg "Sprite id \"$sprId\" calculated in \`$FUNCNAME exists\` is not cached"
         return 1
       }
 
@@ -46,11 +49,12 @@ __gs_sprite() {
       if [[ ! -f "$file" ]]; then
         [[ -f "$file.spr" ]] && file="$file.spr"
         [[ -f "$file.rawspr" ]] && file="$file.rawspr"
-        [[ -f "${GS_CACHE}/sprites/$file.spr" ]] && file="${GS_CACHE}/sprites/$file.spr"
-        [[ -f "${GS_CACHE}/sprites/$file.rawspr" ]] && file="${GS_CACHE}/sprites/$file.rawspr"
-        [[ -f "${GS_CACHE}/sprites/$file" ]] && file="${GS_CACHE}/sprites/$file"
+        [[ -f "${GS_CACHE}/assets/sprites/$file.spr" ]] && file="${GS_CACHE}/assets/sprites/$file.spr"
+        [[ -f "${GS_CACHE}/assets/sprites/$file.rawspr" ]] && file="${GS_CACHE}/assets/sprites/$file.rawspr"
+        [[ -f "${GS_CACHE}/assets/sprites/$file" ]] && file="${GS_CACHE}/assets/sprites/$file"
       fi
       REPLY="$file"
+      [[ -f "$file" ]]
     ;;
     _id-from-file_)
       local file="$2"
@@ -254,7 +258,10 @@ __gs_sprite_parser() {
           [[ ! "$text" =~ ".rawspr"$ ]] && text+=".rawspr"
           __gs_sprite id-from-file "$text"
           local rawsprId="$REPLY"
-          __gs_sprite find-file "$text"
+          __gs_sprite find-file "$text" || {
+            __gs_errormsg "Could not find file from \"$text\""
+            return 1
+          }
           local rawsprfile="$REPLY"
 
           if [[ ! " ${GSS_RAWSPRS[@]} " =~ " $rawsprId " ]]; then

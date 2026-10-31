@@ -9,7 +9,7 @@
 #   predefined behavior for rendering that sprite per frame
 
 
-#TODO: Make easier to add a widget? Maybe distinguish widgets from game elements (player, etc)
+#TODO: Make better to add a widget - maybe distinguish widgets from game elements (player, etc)
 GS_WIDGET_TYPES=(button popup-menu)
 
 #TODO: does test-collision go in node manager?
@@ -56,12 +56,16 @@ __gs_node() {
 
       local x y w h s t
       local centered=false
+      local invisible=false
       local opt OPTIND OPTARG
-      while getopts ':x:y:s:ct:' opt; do
+      while getopts ':x:y:s:cit:w:h:' opt; do
         case $opt in
           c) centered=true ;;
+          i) invisible=true ;;
           x) x="$OPTARG" ;;
           y) y="$OPTARG" ;;
+          w) w="$OPTARG" ;;
+          h) h="$OPTARG" ;;
           s) s="$OPTARG" ;;
           t) t="$OPTARG" ;;
           *) ((OPTIND--)); break ;;
@@ -70,15 +74,21 @@ __gs_node() {
       local endreply=$(( OPTIND - 1 ))
       (( endreply < 0 )) && endreply=0
 
-      __gs_required_args s || return 2
-      __gs_sprite exists "$s" || return 1
-      local sprId="$REPLY"
+      # Invisible means no sprite for node
+      local sprId=
+      if ! $invisible; then
+        __gs_required_args s || return 2
+        __gs_sprite exists "$s" || return 1
+        sprId="$REPLY"
 
-      # Retrieve max w/h for sprite
-      __gs_sprite max-width "$sprId"
-      w="$REPLY"
-      __gs_sprite max-height "$sprId"
-      h="$REPLY"
+        # Retrieve max w/h for sprite
+        __gs_sprite max-width "$sprId"
+        w="$REPLY"
+        __gs_sprite max-height "$sprId"
+        h="$REPLY"
+      fi
+
+      # If invisible, need w and h provided
       __gs_required_args w h || return 2
 
       # Use c as center position and resolve equation inputs
@@ -184,6 +194,7 @@ __gs_node() {
       __gs_required_args id || return 2
       __gs_frame draw "$id" || return 1
     ;;
+    _setup_) : ;; # Fallback for node manager widget init
     *) return 2 ;;
   esac
 }

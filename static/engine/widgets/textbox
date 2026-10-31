@@ -1,0 +1,82 @@
+#!/usr/bin/env bash
+
+#TODO: docs
+
+__gs_textbox() {
+  local action="$1" id="$2"
+  __gs_required_args action || return 2
+  [[ $action != setup ]] && { __gs_required_args id || return 2; }
+  case _${action}_ in
+    _init_)
+      shift 2
+
+      local inputFile sprite
+      local label= scrollbar=false
+      local opt OPTIND OPTARG
+      while getopts ':f:bp:l:' opt; do
+        case $opt in
+          b) scrollbar=true ;;
+          f) inputFile="$OPTARG" ;;
+          l) label="$OPTARG" ;;
+          p) sprite="$OPTARG" ;;
+          *) ((OPTIND--)); break ;;
+        esac
+      done
+      (( OPTIND > 0 )) && shift $(( OPTIND - 1 ))
+
+      # Need at least a text file provided
+      [[ -z "${inputFile}" ]] && {
+        __gs_errormsg "$FUNCNAME: expects -f inputFile at init"
+        return 1
+      }
+
+      $FUNCNAME find-file "$id" "$inputFile" || {
+        __gs_errormsg "Could not find file from \"$inputFile\""
+        return 1
+      }
+      local txtFile="$REPLY"
+
+      #TODO: mapfile
+
+      # Init textbox node
+      if [[ -n "$sprite" ]]; then
+        # We have a sprite, don't need w/h
+        __gs_node init textbox "$id" -s "$sprite" "$@" || return 2
+      else
+        # We don't have a sprite, derive w/h from text file
+        local w=
+        local h=
+        __gs_node init textbox "$id" -i -w "$w" -h "$h" "$@" || return 2
+      fi
+
+      # Set GSW vars
+      GSW_TEXTBOX_LABEL["$id"]="$label"
+      GSW_TEXTBOX_SCROLLBAR["$id"]="$scrollbar"
+      GSW_TEXTBOX_SOURCE["$id"]="$txtFile"
+    ;;
+    _destroy_)
+      unset \
+        'GSW_TEXTBOX_LABEL["$id"]' \
+        'GSW_TEXTBOX_SCROLLBAR["$id"]'
+      __gs_node destroy "$id"
+    ;;
+    _find-file_)
+      local file="$3"
+      if [[ ! -f "$file" ]]; then
+        [[ -f "$file.txt" ]] && file="$file.txt"
+        [[ -f "${GS_CACHE}/assets/text/$file.txt" ]] && file="${GS_CACHE}/assets/text/$file.txt"
+        [[ -f "${GS_CACHE}/assets/text/$file" ]] && file="${GS_CACHE}/assets/text/$file"
+      fi
+      REPLY="$file"
+      [[ -f "$file" ]]
+    ;;
+    #_render_) __gs_button_manager render "$id" ;;
+    #_subscribe-defaults_) __gs_button_manager subscribe-defaults "$id" ;;
+    _setup_)
+      declare -gA GSW_TEXTBOX_LABEL=()
+      declare -gA GSW_TEXTBOX_SCROLLBAR=()
+    ;;
+    *) __gs_node "$@" ;;
+  esac
+}
+

@@ -52,7 +52,11 @@ __gs_frame() {
       if [[ ! "$sprId" =~ "_RAW"$ ]]; then
         # Don't draw if invisible
         [[ -n "${GSN_VISIBLE["$id"]}" ]] || {
-          __gs_debugmsg "Skipping draw - node $id invisible" 4
+          __gs_debugmsg "Skipping draw - node $id invisible" 3
+          return 0
+        }
+        [[ -n "$sprId" ]] || {
+          __gs_debugmsg "Skipping draw - node $id does not have sprite" 3
           return 0
         }
 
@@ -62,7 +66,7 @@ __gs_frame() {
         local sprId="$REPLY"
 
         [[ -n "$sprId" ]] || {
-          __gs_debugmsg "Skipping draw - next-frame returned nothing" 4
+          __gs_debugmsg "Skipping draw - next-frame returned nothing" 3
           return 0
         }
       fi

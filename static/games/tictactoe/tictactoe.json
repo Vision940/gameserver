@@ -5,8 +5,7 @@
   "short_name": "ttt",
   "mouse": true,
   "imports": [
-    "games/tictactoe-common",
-    "static/engine/widgets/grid"
+    "games/tictactoe-common"
   ],
   "intro_version": "v1"
 }

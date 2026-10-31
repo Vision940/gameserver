@@ -7,14 +7,14 @@
 ## This file allows init/deinit of a cache for all these things during runtime
 ##
 ## Functions:
-##   __gs_cache (init|deinit|load-sprites GAME)
+##   __gs_cache (init|deinit|load-assets GAME)
 ##     function to init/deinit cache and load sprites for a game
 ##     actions:
 ##       init - create cache dir in /tmp and set GS_CACHE var in env to location
 ##       deinit - erase GS_CACHE dir from /tmp along with all contents
-##       load-sprites GAME - loads the contents of sprites/default and sprites/GAME
-##                             to cache
-##                           GAME sprites will overwrite defaults if they exist
+##       load-assets GAME - loads the contents of default/assets and GAME/assets
+##                            to cache
+##                          GAME assets will overwrite defaults if they conflict
 ##   __gs_cache_log (init|deinit)
 ##     function to redirect logs/stderr while in the alt screen
 ##     actions:
@@ -46,32 +46,32 @@ __gs_cache() {
       unset GS_CACHE
       declare -f __gs_sprite &>/dev/null && __gs_sprite cleanup
     ;;
-    _load-sprites_)
+    _load-assets_)
       local game="$2"
       __gs_required_args game || return 2
       __gs_required_args -n GS_URL GS_CACHE || return 1
 
-      # Load default sprites first for all games
+      # Load default assets first for all games
       [[ "$game" != "default" ]] && {
-        $FUNCNAME load-sprites default || return 1
+        $FUNCNAME load-assets default || return 1
       }
 
-      local spriteDir="$GS_CACHE/sprites"
-      command mkdir -p "$spriteDir"
+      local assetDir="$GS_CACHE/assets"
+      command mkdir -p "$assetDir"
 
-      # Retrieve game sprites from server into cache
-      local spriteGz="${GS_CACHE}/${game}-sprites.tar.gz"
-      curl -sfL "${GS_URL}/games/${game}-sprites.tar.gz" -o "$spriteGz" 2>/dev/null || {
-        __gs_errormsg "Could not retrieve $game sprites from server"
+      # Retrieve game assets from server into cache
+      local assetGz="${GS_CACHE}/${game}-assets.tar.gz"
+      curl -sfL "${GS_URL}/games/${game}-assets.tar.gz" -o "$assetGz" 2>/dev/null || {
+        __gs_errormsg "Could not retrieve $game assets from server"
         return 1
       }
 
-      # Unzip game sprites to cache/sprites
-      tar -xzf "$spriteGz" -C "$spriteDir" 2>/dev/null || {
-        __gs_errormsg "Could not unzip sprites from server"
+      # Unzip game assets to cache/assets
+      tar -xzf "$assetGz" -C "$assetDir" 2>/dev/null || {
+        __gs_errormsg "Could not unzip assets from server"
         return 1
       }
-      command rm -f "$spriteGz"
+      command rm -f "$assetGz"
 
       [[ "$game" == "default" ]] && return 0
 
