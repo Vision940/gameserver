@@ -12,9 +12,14 @@ __gs_frame() {
       # Use saved previous default frame cells if defined
       __gs_scene_manager top
       local currScene="$REPLY"
-      local var="GS_FRAME_CELLS_DEF_${currScene^^}"
-      if __gs_required_args -qnv ${var}; then
-        eval 'GS_FRAME_CELLS=("${'"$var"'[@]}")'
+      local -n defFrame="GS_FRAME_CELLS_DEF_${currScene^^}"
+      if [[ -v 'defFrame[0]' ]]; then
+        local LC_ALL=C
+        if [[ "${GSB_LOADED[cparr]:-false}" == "true" ]]; then
+          builtin cparr defFrame GS_FRAME_CELLS || return 1
+        else
+          GS_FRAME_CELLS=("${defFrame[@]}")
+        fi
         return 0
       fi
 

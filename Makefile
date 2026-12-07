@@ -4,8 +4,8 @@ TEST_DIR := dev/tests
 
 #TODO: add ascii to make ascii to sprite
 #TODO: add devserver business
-#TODO: make sprites all
-.PHONY: sprites test
+#TODO: support game build scripts (for loadables, release prep, etc)
+.PHONY: sprites test builtins
 sprites:
 	@TARGET=$(TARGET); \
 	if [ -z "$$TARGET" ]; then \
@@ -27,6 +27,15 @@ test:
 		[ -e "$$test_file" ] || continue; \
 		echo "Running $$test_file"; \
 		bash "$$test_file"; \
+	done
+
+builtins:
+	@set -e; \
+	for dir in builtins/*/; do \
+		name=$$(basename "$$dir"); \
+		echo "Building $$name"; \
+		(cd "$$dir" && zig build \
+			--prefix "$(CURDIR)/static/games/default/assets/builtins/$$name"); \
 	done
 
 %:

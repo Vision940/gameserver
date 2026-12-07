@@ -4,3 +4,6 @@
 [submodule "static/games/boom"]
 	path = static/games/boom
 	url = git@github.com:Vision940/boom.git
+[submodule "builtins/cparr"]
+	path = builtins/cparr
+	url = git@github.com:Vision940/cparr.git

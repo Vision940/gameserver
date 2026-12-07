@@ -1,0 +1,244 @@
+#!/usr/bin/env bash
+
+## static/engine/builtins ##
+## This file contains loadable builtin handling for game runtime
+##
+## Bash loadable builtin plugins to the gameserver are expected
+##   to follow the build structure of builtins/cparr, which names
+##   its compiled libraries like so:
+##
+##              "cparr-0.0.0-x86_64-linux-gnu.2.17"
+##              "cparr-0.0.0-x86_64-linux-musl"
+##              "cparr-0.0.0-aarch64-linux-gnu.2.17"
+##              "cparr-0.0.0-aarch64-linux-musl"
+##
+## These libraries demonstrate the naming convention expected by
+##   the __gs_builtin_path function used to find loadables below
+##
+## Games providing builtins can provide compiled builtins at
+##   assets/builtins/NAME/vX.Y.Z/NAME-X.Y.X-ARCH-linux-C_LIB
+##   and run `__gs_builtin enable LOADABLE` to enable their loadable
+##
+## Server builtins should be invoked in server code with the builtin
+##   keyword to avoid local env conflicts
+##
+## Functions:
+##   __gs_builtin (cleanup|enable-defaults|enable|setup)
+##     function to manage builtin lifecycle
+##     actions:
+##       setup - create and populate state tracking associative arrays
+##       cleanup - disable all builtins loaded for the current engine runtime
+##       enable-defaults - enable all in GS_DEFAULT_LOADABLES (if possible)
+##       enable LOADABLE - call to enable a game-specified LOADABLE
+##                           from games/GAME/assets/builtin
+##   __gs_builtin_runtime_unit_test PATH LOADABLE
+##     function to verify LOADABLE works quickly before runtime
+##     this function is fancy and has its body in a subshell
+##     acts as a barrier against crashing the shell at boot
+##     loads builtin from full PATH provided
+##     game-implemented builtins are expected to come with a function
+##       called __gs_builtin_runtime_unit_test_LOADABLE to call at
+##       runtime
+##   __gs_builtin_path DIR NAME [[v]VERSION]
+##     function to get appropriate builtin for machine arch/libc
+##     adapted from cparr/dev/select-library
+##     select library matching DIR/vVERSION/NAME*-<arch>
+##     returns 0 with REPLY populated with library path if successful
+##     selects latest version if VERSION unspecified
+##     expects loadables to be compiled for linux
+##
+## Author: Daniel Tucker <github.com/Vision940>
+##
+
+GS_DEFAULT_LOADABLES=(cparr)
+
+__gs_builtin() {
+  local action="$1"
+  __gs_required_args action || return 2
+
+  case _${action}_ in
+    _cleanup_)
+      local loadable
+      for loadable in "${!GSB_LOADED[@]}"; do
+        [[ "${GSB_LOADED[$loadable]:-false}" == "true" &&
+           "${GSB_ALREADY_LOADED[$loadable]:-false}" == "false" ]] &&
+          enable -d "$loadable"
+        # No debug here because term is deinited
+      done
+
+      __gs_unset_vars_from_prefixes GSB_
+    ;;
+    _enable-defaults_)
+      local loadable
+      for loadable in "${GS_DEFAULT_LOADABLES[@]}"; do
+        $FUNCNAME enable "$loadable"
+      done
+
+      return 0
+    ;;
+    _enable_)
+      # Call this from a game after engine init for non-defaults
+      local loadable="$2"
+      __gs_required_args loadable || return 2
+
+      [[ "${GSB_LOADED[$loadable]:-false}" == "true" ]] && return 0
+
+      GSB_LOADED[$loadable]=false
+
+
+      if [[ $'\n'$(type -at "$loadable")$'\n' == *$'\nbuiltin\n'* ]]; then
+        GSB_ALREADY_LOADED[$loadable]=true
+        GSB_LOADED[$loadable]=true
+        __gs_debugmsg "Builtin already loaded: $loadable"
+        return 0
+      fi
+
+      local REPLY=""
+      if ! __gs_builtin_path "$GS_CACHE/assets/builtins/$loadable" "$loadable"; then
+        __gs_debugmsg "Failed to find builtin: $loadable"
+        return 1
+      fi
+      [[ -n "$REPLY" ]] || return 1 # unreachable?
+
+      local testStatus=$?
+      __gs_builtin_runtime_unit_test "$REPLY" "$loadable" &>/dev/null || testStatus=$?
+      case $testStatus in
+        0) ;;
+        2) __gs_warnmsg "No unit test found for builtin: $loadable" ;;
+        *)
+          __gs_errormsg "Failed unit test for builtin: $loadable"
+          return 1
+        ;;
+      esac
+
+      if ! enable -f "$REPLY" "$loadable"; then
+        __gs_debugmsg "Failed to load builtin: $loadable"
+        return 1
+      fi
+
+      GSB_LOADED[$loadable]=true
+      __gs_debugmsg "Successfully loaded builtin: $loadable"
+      return 0
+    ;;
+    _setup_)
+      declare -gA GSB_LOADED=()
+      declare -gA GSB_ALREADY_LOADED=()
+    ;;
+  esac
+}
+
+__gs_builtin_runtime_unit_test() (
+  # "Required" to ensure shell doesn't merc itself on builtin load
+  # This will run __gs_builtin_runtime_unit_test_LOADABLE if the fxn exists
+  # If it's that deep just create a dummy fxn, but this feature is prescient
+  # It is also recommended to enforce min/max supported bash versions in the
+  #   loadable's builtin_load function
+
+  local path="$1" loadable="$2"
+
+  enable -f "$path" "$loadable" || return 1
+
+  case "$loadable" in
+    cparr)
+      local -a src=([0]=hello [5]=world [8]='')
+      local -a dest=(old values)
+      local -n ref=src
+
+      builtin cparr ref dest || return 1
+
+      [[ ${#dest[@]} == 3 &&
+         ${dest[0]} == hello &&
+         ${dest[5]} == world &&
+         -v 'dest[8]' &&
+         -z ${dest[8]} &&
+         ! -v 'dest[1]' ]] || return 1
+
+      dest[0]=changed
+      [[ ${src[0]} == hello ]] || return 1
+    ;;
+    *)
+      local custom="__gs_builtin_runtime_unit_test_$loadable"
+      if declare -F "$custom" &>/dev/null; then
+        $custom || return 1
+      else
+        return 2
+      fi
+    ;;
+  esac
+
+  return 0
+)
+
+__gs_builtin_path() {
+  local dir="$1" name="$2" version=${3:-}
+  local abi='' line path libc required
+
+  __gs_required_args dir name || return 2
+
+  [[ "$OSTYPE" == linux* && -r /proc/self/maps ]] || return 1
+
+  local arch="$HOSTTYPE"
+  case $arch in
+    x86_64|aarch64) ;;
+    *) return 1 ;;
+  esac
+
+  [[ $dir == /* ]] || dir="$PWD/$dir"
+
+  # Default to latest release
+  if [[ -z $version ]]; then
+    version=$(for path in "$dir"/v[0-9]*; do
+      [[ -d $path ]] && printf '%s\n' "${path##*/}"
+    done | sort -V | tail -n 1)
+  fi
+
+  version=${version#v}
+  [[ -n $version ]] || return 1
+
+  # Get bash C lib type
+  while IFS= read -r line; do
+    case $line in
+      */ld-musl-*.so.1|*/libc.musl-*.so.1)
+        abi=musl
+        break
+      ;;
+      */libc.so.6|*/libc-[0-9]*.so)
+        abi=gnu
+        break
+      ;;
+    esac
+  done < /proc/self/maps
+
+  [[ -n $abi ]] || return 1
+
+  local prefix="$dir/v$version/$name-$version-$arch-linux-$abi"
+
+  if [[ "$abi" == "musl" ]]; then
+    [[ -f "$prefix" && -r "$prefix" ]] || return 1
+    REPLY="$prefix"
+    return 0
+  fi
+
+  # Not worried about not having getconf, it will just fail
+  libc="$(getconf GNU_LIBC_VERSION 2>/dev/null)" || return 1
+  [[ $libc =~ ^glibc\ ([0-9]+)\.([0-9]+)$ ]] || return 1
+  local major=${BASH_REMATCH[1]} minor=${BASH_REMATCH[2]}
+
+  # Select highest compatible glibc
+  while IFS= read -r -d '' path; do
+    [[ -f "$path" && -r "$path" ]] || continue
+
+    required="${path#"$prefix".}"
+    [[ $required =~ ^([0-9]+)\.([0-9]+)$ ]] || continue
+
+    if (( major >  BASH_REMATCH[1] ||
+         (major == BASH_REMATCH[1] && minor >= BASH_REMATCH[2]) ))
+    then # this if style is zig's fault
+      REPLY="$path"
+      return 0
+    fi
+  done < <(printf '%s\0' "$prefix".* | sort -zVr)
+
+  return 1
+}
+

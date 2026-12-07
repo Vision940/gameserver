@@ -28,7 +28,7 @@ __gs_source_common() {
 
   local __GS_COMMON=(
     games/{{ game.source_name }}-utils
-    static/engine/{graphics,cache,streams,input,events,term,nodes,scenes}
+    static/engine/{graphics,cache,streams,input,events,term,nodes,scenes,builtins}
   )
 
   local import

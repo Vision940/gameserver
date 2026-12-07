@@ -12,9 +12,10 @@
 ##     actions:
 ##       init - create cache dir in /tmp and set GS_CACHE var in env to location
 ##       deinit - erase GS_CACHE dir from /tmp along with all contents
-##       load-assets GAME - loads the contents of default/assets and GAME/assets
-##                            to cache
+##       load-assets GAME - loads the contents of games/default/assets and
+##                            games/GAME/assets to cache
 ##                          GAME assets will overwrite defaults if they conflict
+##                          initializes sprites and builtins on load
 ##   __gs_cache_log (init|deinit)
 ##     function to redirect logs/stderr while in the alt screen
 ##     actions:
@@ -24,7 +25,6 @@
 ## Author: Daniel Tucker <github.com/Vision940>
 ##
 
-#TODO: mention sprites in docs
 __gs_cache() {
   local action="$1"
   __gs_required_args action || return 2
@@ -45,6 +45,7 @@ __gs_cache() {
       command rm -rf $GS_CACHE 2>/dev/null
       unset GS_CACHE
       declare -f __gs_sprite &>/dev/null && __gs_sprite cleanup
+      declare -F __gs_builtin &>/dev/null && __gs_builtin cleanup
     ;;
     _load-assets_)
       local game="$2"
@@ -83,6 +84,12 @@ __gs_cache() {
 
       # Cache sprites
       __gs_sprite cache || return 1
+
+      # Set up builtin env
+      __gs_builtin setup || return 1
+
+      # Enable default builtins
+      __gs_builtin enable-defaults || return 1
 
       return 0
     ;;
