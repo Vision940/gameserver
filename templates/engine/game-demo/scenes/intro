@@ -5,7 +5,7 @@
 #TODO: Remove this when done w dev
 unset -f __gs_tictactoe_intro
 
-if ! declare -f __gs_{{ game.cmd_name }}_intro &>/dev/null; then
+if ! declare -F __gs_{{ game.cmd_name }}_intro &>/dev/null; then
   __gs_{{ game.cmd_name }}_intro() {
     local action="$1"
     __gs_required_args action || return 2

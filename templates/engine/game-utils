@@ -25,7 +25,7 @@ __gs_{{ game.cmd_name }}_term() {
     _init_)
       local fxnPrefix="__gs_{{ game.cmd_name }}"
 
-      declare -f ${fxnPrefix}_exit &>/dev/null || {
+      declare -F ${fxnPrefix}_exit &>/dev/null || {
         __gs_errormsg "${fxnPrefix}_exit doesn't exist when calling $FUNCNAME"
         return 1
       }

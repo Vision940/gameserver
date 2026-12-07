@@ -7,7 +7,7 @@
 #TODO: Remove this when done w dev
 unset -f __gs_tictactoe_title
 
-if ! declare -f __gs_{{ game.cmd_name }}_title &>/dev/null; then
+if ! declare -F __gs_{{ game.cmd_name }}_title &>/dev/null; then
   __gs_{{ game.cmd_name }}_title() {
     local action="$1"
     __gs_required_args action || return 2
@@ -37,7 +37,6 @@ if ! declare -f __gs_{{ game.cmd_name }}_title &>/dev/null; then
         GS_TITLE_VERSTR="$name v$version"
       ;;
       _render_)
-        __gs_frame baseframe title || return 1
         __gs_frame draw game-title || return 1
         __gs_text $GS_X_START $(( GS_Y_END - 1 )) "$GS_TITLE_VERSTR" || return 1
         __gs_button_manager render title || return 1

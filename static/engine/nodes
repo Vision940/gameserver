@@ -123,7 +123,7 @@ __gs_node() {
 
         # Call type destructor if it exists
         local type="${GSN_TYPE["$child"]}"
-        if declare -f "__gs_$type" &>/dev/null; then
+        if declare -F "__gs_$type" &>/dev/null; then
           __gs_$type destroy "$child"
           continue
         fi

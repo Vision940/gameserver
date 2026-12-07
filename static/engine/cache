@@ -44,7 +44,7 @@ __gs_cache() {
       __gs_required_args -nd GS_CACHE || return 1
       command rm -rf $GS_CACHE 2>/dev/null
       unset GS_CACHE
-      declare -f __gs_sprite &>/dev/null && __gs_sprite cleanup
+      declare -F __gs_sprite &>/dev/null && __gs_sprite cleanup
       declare -F __gs_builtin &>/dev/null && __gs_builtin cleanup
     ;;
     _load-assets_)

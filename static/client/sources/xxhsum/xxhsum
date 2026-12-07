@@ -49,8 +49,8 @@ xxhsum() {
   # To force bash version, set USE_GS_XXHSUM in env or on call
 
   [[ -z "$USE_GS_XXHSUM" ]] && command xxhsum --help &>/dev/null && { command xxhsum "$@"; return; }
-  declare -f __gs_debugmsg &>/dev/null && __gs_debugmsg "Using bash xxhsum"
-  declare -f __gs_warnmsg &>/dev/null || __gs_warnmsg() { echo "WARN: $@"; }
+  declare -F __gs_debugmsg &>/dev/null && __gs_debugmsg "Using bash xxhsum"
+  declare -F __gs_warnmsg &>/dev/null || __gs_warnmsg() { echo "WARN: $@"; }
 
   local algorithm=__gs_xxh64
   if (( $# > 1 )) && [[ "$1" =~ "-H"[01] ]]; then

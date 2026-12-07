@@ -14,7 +14,7 @@ unset -f __gs_tictactoe_pause
 
 #TODO doc every line of this scene
 # Define default pause scene function if __gs_GAME_pause undefined
-if ! declare -f __gs_{{ game.cmd_name }}_pause &>/dev/null; then
+if ! declare -F __gs_{{ game.cmd_name }}_pause &>/dev/null; then
   __gs_{{ game.cmd_name }}_pause() {
     local action=$1
     __gs_required_args action || return 2

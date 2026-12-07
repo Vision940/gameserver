@@ -24,7 +24,7 @@ __gs_frame() {
       fi
 
       # Use user-defined frame handling if available
-      if declare -f __gs_${game}_baseframe &>/dev/null; then
+      if declare -F __gs_${game}_baseframe &>/dev/null; then
         __gs_${game}_baseframe
         return $?
       fi

@@ -31,12 +31,12 @@
 ##
 
 _{{ game }}() {
-  declare -f {{ game }} &>/dev/null || return
+  declare -F {{ game }} &>/dev/null || return
 
   local completions
 
   # Call command specific method if it exists
-  if declare -f "__gs_{{ game }}_comp" &>/dev/null; then
+  if declare -F "__gs_{{ game }}_comp" &>/dev/null; then
     __gs_{{ game }}_comp "$1" "$2" "$3" && return 0
   fi
 

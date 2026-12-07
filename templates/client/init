@@ -49,6 +49,7 @@ __gs_deps_check() {
   # Self destruct on first run
   unset -f __gs_deps_check
 
+  #TODO: Can't assume coreutils are gnu... weird implications to this
   # Only checking mkfifo from coreutils despite using tty and others
   # Only checking column from util-linux
   local __GS_DEPS dep
@@ -86,9 +87,9 @@ export GS_URL="{{ url }}"
 
 __gs_source_file() {
   local serverPath=${2:-static/client}
-  declare -f __gs_debugmsg &>/dev/null && __gs_debugmsg "Sourcing $1..."
+  declare -F __gs_debugmsg &>/dev/null && __gs_debugmsg "Sourcing $1..."
   source <(curl -sfL "$GS_URL/$serverPath/$1") || {
-    declare -f __gs_debugmsg &>/dev/null && __gs_debugmsg "Could not source $1"
+    declare -F __gs_debugmsg &>/dev/null && __gs_debugmsg "Could not source $1"
     return 1
   }
 }

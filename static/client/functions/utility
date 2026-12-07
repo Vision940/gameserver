@@ -50,17 +50,19 @@ __gs_required_args() {
   shift $(( OPTIND - 1 ))
 
   local arg
+  local argType="required arg"
+  $isArg || argType="env var"
   for arg in $@; do
     if $vague; then
-      __gs_debugmsg "Checking $($isArg && echo "required arg" || echo "env var") $arg to ${FUNCNAME[1]} is declared" 4
+      __gs_debugmsg "Checking $argType $arg to ${FUNCNAME[1]} is declared" 4
       declare -p $arg &>/dev/null || {
-        $logger "Missing $($isArg && echo "required arg" || echo "env var") $arg to ${FUNCNAME[1]}"
+        $logger "Missing $argType $arg to ${FUNCNAME[1]}"
         return 1
       }
     else
-      __gs_debugmsg "Checking $($isArg && echo "required arg" || echo "env var") $arg to ${FUNCNAME[1]} has value - \"${!arg}\"" 4
+      __gs_debugmsg "Checking $argType $arg to ${FUNCNAME[1]} has value - \"${!arg}\"" 4
       [[ -z "${!arg}" ]] && {
-        $logger "Missing $($isArg && echo "required arg" || echo "env var") $arg to ${FUNCNAME[1]}"
+        $logger "Missing $argType $arg to ${FUNCNAME[1]}"
         return 2
       }
     fi
@@ -72,7 +74,7 @@ __gs_required_args() {
 __gs_required_fxns() {
   local fxnName
   for fxnName in $@; do
-    declare -f "$fxnName" &>/dev/null || {
+    declare -F "$fxnName" &>/dev/null || {
       __gs_errormsg "Missing $fxnName function required to ${FUNCNAME[1]}"
       return 1
     }

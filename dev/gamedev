@@ -62,7 +62,7 @@ gamedev() {
     ;;
   esac
 }
-declare -f __gs_source_template &>/dev/null && __gs_source_template gamedev-completion
+declare -F __gs_source_template &>/dev/null && __gs_source_template gamedev-completion
 __gs_gamedev_comp() {
   (( COMP_CWORD >= 2 )) && compopt -o default
 }
