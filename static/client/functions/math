@@ -238,7 +238,11 @@ __gs_calc() {
   local i=0 len=${#expr} ch token prev='start'
 
   (( $# > 1 )) && {
-    __gs_errormsg "${FUNCNAME[-1]} expects only one arg for EXPR"
+    __gs_errormsg "Expects only one arg for EXPR"
+    return 2
+  }
+  [[ "$expr" =~ ^[-0-9.+/*^()]+$ ]] || {
+    __gs_errormsg "Invalid EXPR: \"$expr\""
     return 2
   }
 
@@ -518,6 +522,15 @@ __gs_calc() {
 
 #TODO: Add calc to man pages
 if ! command -v calc &>/dev/null; then
-  calc() { __gs_calc "$@"; }
+  calc() {
+    local arg
+    for arg in "$@"; do
+      [[ " help --help -h " =~ " $arg " ]] && {
+        __gs_doccer calc
+        return
+      }
+    done
+    __gs_calc "${@:?calc: expects expression to calculate}"
+  }
 fi
 

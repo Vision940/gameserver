@@ -100,6 +100,9 @@ run_math_tests() {
   _assert_fail __gs_calc '2**3'
   _assert_fail __gs_calc '999999999999999999*999999999999999999'
   _assert_fail __gs_calc '2^0.5'
+  _assert_fail __gs_calc 'bad-expr'
+  _assert_fail __gs_calc 'trash9+9trash'
+  _assert_fail __gs_calc '(3x+5)'
 
   printf '\nSummary: pass=%d fail=%d total=%d\n' "$pass" "$fail" "$total"
   (( fail == 0 ))
