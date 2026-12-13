@@ -67,7 +67,6 @@ __gs_frame() {
         }
 
         # Determine actual frame of current spr animation to draw
-        local oldState="${GSN_STATE["$id"]}"
         __gs_sprite next-frame "$id" || return 1
         local sprId="$REPLY"
 
@@ -82,21 +81,44 @@ __gs_frame() {
       local x0=${GSN_X0["$id"]}
       local y0=${GSN_Y0["$id"]}
       local rows=${GSS_ROWS["$sprId"]}
+      local width=${GSS_WIDTH["$sprId"]}
 
-      local base idx row col cols y cell
-      for (( row=0; row<rows; row++ )); do
-        y=$(( y0 + row ))
-        base=$(( y * COLUMNS + x0 ))
-        cols=${GSS_COLS["$sprId:$row"]}
+      if [[ "${GSB_LOADED[blit]:-false}" == "true" ]]; then
+        builtin blit GS_FRAME_CELLS GSS_CELL GSS_COLS \
+          "$sprId" "$x0" "$y0" "$width" "$rows" "$COLUMNS" \
+          "$GS_X_START" "$GS_X_END" "$GS_Y_START" "$GS_Y_END"
+      else
+        # Don't even start with sprites out of bounds
+        (( x0 >= GS_X_END ||
+           x0 + width <= GS_X_START ||
+           y0 >= GS_Y_END ||
+           y0 + rows <= GS_Y_START )) && return 0
 
-        for (( col=0; col<cols; col++ )); do
-          cell=${GSS_CELL["$sprId:$row:$col"]}
-          [[ -z $cell || $cell == ' ' ]] && continue
-          idx=$(( base + col ))
-          [[ ${GS_FRAME_CELLS[$idx]} == "$cell" ]] && continue
-          GS_FRAME_CELLS[$idx]="$cell"
+        local rowStart=0 rowEnd=$rows
+        local colStart=0 colEnd=$(( GS_X_END - x0 ))
+
+        # Clip sprite to bounds
+        (( y0 < GS_Y_START )) && rowStart=$(( GS_Y_START - y0 ))
+        (( y0 + rows > GS_Y_END )) && rowEnd=$(( GS_Y_END - y0 ))
+        (( x0 < GS_X_START )) && colStart=$(( GS_X_START - x0 ))
+
+        local base idx row col cols y cell
+        for (( row=rowStart; row<rowEnd; row++ )); do
+          y=$(( y0 + row ))
+          base=$(( y * COLUMNS + x0 ))
+          cols=${GSS_COLS["$sprId:$row"]}
+
+          (( cols > colEnd )) && cols=$colEnd
+
+          for (( col=colStart; col<cols; col++ )); do
+            cell=${GSS_CELL["$sprId:$row:$col"]}
+            [[ -z $cell || $cell == ' ' ]] && continue
+            idx=$(( base + col ))
+            [[ ${GS_FRAME_CELLS[idx]} == "$cell" ]] && continue
+            GS_FRAME_CELLS[idx]="$cell"
+          done
         done
-      done
+      fi
 
       GS_FRAME_DIRTY=true
     ;;
@@ -126,6 +148,11 @@ __gs_frame() {
       declare -ga GS_FRAME_CELLS=()
       GS_FRAME_DIRTY=true
       GS_PENDING_ANIMS=false
+
+      __gs_required_args GS_X_START || {
+        __gs_errormsg "Please run __gs_{{ game.cmd_name }}_term env from templates/engine/game-utils before frame setup"
+        return 1
+      }
     ;;
   esac
 }

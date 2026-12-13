@@ -49,7 +49,7 @@ __gs_term() {
       # Warn if not called from template
       [[ ${FUNCNAME[1]} =~ __gs_.*_term || "$2" == "noparent" ]] || {
         __gs_warnmsg "\`__gs_term init\` is best run from the __gs_{{ game.cmd_name }}_term template in templates/engine/game-utils"
-        __gs_warnmsg "Run with \$2 set to noparent to suppress this message"
+        __gs_warnmsg "Run with \$2 set to \"noparent\" to suppress this message"
       }
 
       # Ensure running interactively

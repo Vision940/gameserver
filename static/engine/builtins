@@ -50,7 +50,7 @@
 ## Author: Daniel Tucker <github.com/Vision940>
 ##
 
-GS_DEFAULT_LOADABLES=(cparr printa)
+GS_DEFAULT_LOADABLES=(cparr printa blit)
 
 __gs_builtin() {
   local action="$1"
@@ -139,6 +139,28 @@ __gs_builtin_runtime_unit_test() (
   enable -f "$path" "$loadable" || return 1
 
   case "$loadable" in
+    blit)
+      # Unit test ripped straight from <blit>/tests/blit.bash
+      local frame=()
+      local -A cells cols
+
+      for (( i=0; i<20; i++ )); do frame[i]='.'; done
+
+      cols=(["TEST:0"]=4 ["TEST:1"]=4 ["TEST:2"]=4)
+      cells=(
+        ["TEST:0:1"]="A" ["TEST:1:0"]="X" ["TEST:1:1"]="B"
+        ["TEST:1:2"]=" " ["TEST:1:3"]="X" ["TEST:2:1"]=""
+        ["TEST:2:2"]="C"
+      )
+
+      # Clip test cells when drawing
+      blit frame cells cols TEST 1 0 4 3 5 2 4 1 3 || return 1
+
+      expected='.......B.....C......'
+      actual="$(IFS=''; printf '%s' "${frame[*]}")"
+
+      [[ "$actual" == "$expected" ]] || return 1
+    ;;
     cparr)
       local -a src=([0]=hello [5]=world [8]='')
       local -a dest=(old values)

@@ -10,3 +10,6 @@
 [submodule "builtins/printa"]
 	path = builtins/printa
 	url = git@github.com:Vision940/printa.git
+[submodule "builtins/blit"]
+	path = builtins/blit
+	url = git@github.com:Vision940/blit.git
