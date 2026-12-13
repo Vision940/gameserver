@@ -7,3 +7,6 @@
 [submodule "builtins/cparr"]
 	path = builtins/cparr
 	url = git@github.com:Vision940/cparr.git
+[submodule "builtins/printa"]
+	path = builtins/printa
+	url = git@github.com:Vision940/printa.git

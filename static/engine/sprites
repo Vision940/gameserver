@@ -357,14 +357,16 @@ __gs_text() {
   for (( idx=0; idx<${#text}; idx++ )); do
     char="${text:idx:1}"
     pos=$((y * COLUMNS + x + idx))
-    currCell="${GS_FRAME_CELLS["$pos"]}"
+    currCell="${GS_FRAME_CELLS["$pos"]}" || return 1
 
     # Determine text color (light vs. dark) smartly from target cell
     if [[ "$currCell" != "$prevCell" && "$currCell" =~ $'\e'\[[^m]*48\;2\;([0-9]+)\;([0-9]+)\;([0-9]+)[^m]*m ]]; then
-      bg="${BASH_REMATCH[0]}"
+      bg=$'\e[48;2;'
       r=${BASH_REMATCH[1]}
       g=${BASH_REMATCH[2]}
       b=${BASH_REMATCH[3]}
+
+      bg+="${r};${g};${b}"
 
       # Perceived luminence based on sRGB / Rec. 709 coefficients
       #   but with approximation gamma=2 for simplicity of calculation
@@ -379,18 +381,19 @@ __gs_text() {
       # Max luminence = (.2126+.7152+.0722)*10k*255^2
       thresh=116394750 # max * .179
 
-      fg=$'\e[38;2;'
+      fg=';38;2;'
       if (( lum > thresh )); then
-        fg+="${dark}m"
+        fg+="${dark}"
       else
-        fg+="${light}m"
+        fg+="${light}"
       fi
-      ansi="${bg}${fg}"
+      ansi="${bg}${fg}m"
       prevCell="$currCell"
     fi
 
+    [[ -z "$ansi" ]] && ansi="$reset"
     GS_FRAME_CELLS[$pos]="${ansi}$char"
-    (( idx == ${#text}-1 )) && GS_FRAME_CELLS[$pos]+="${reset}"
+    (( idx == ${#text}-1 )) && GS_FRAME_CELLS[$pos]+="$reset"
   done
 
   return 0

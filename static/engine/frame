@@ -30,8 +30,9 @@ __gs_frame() {
       fi
 
       # Get default cells without __gs_sprite cache-id for speed
-      local blank="${GSS_CELL["GENERAL_ARCADE_BAR_CELL_RAW:0:0"]}"
-      local screen="${GSS_CELL["GENERAL_GAME_BACKGROUND_CELL_RAW:0:0"]}"
+      local reset=$'\e[0m'
+      local blank="${GSS_CELL["GENERAL_ARCADE_BAR_CELL_RAW:0:0"]%$reset}"
+      local screen="${GSS_CELL["GENERAL_GAME_BACKGROUND_CELL_RAW:0:0"]%$reset}"
 
       # Set default cells
       local x y
@@ -101,7 +102,12 @@ __gs_frame() {
     ;;
     _print_)
       tput home
-      printf "%s" "${GS_FRAME_CELLS[@]}"
+      if [[ "${GSB_LOADED[printa]:-false}" == "true" ]]; then
+        builtin printa GS_FRAME_CELLS || return 1
+      else
+        local IFS='' LC_ALL=C
+        printf '%s' "${GS_FRAME_CELLS[*]}"
+      fi
     ;;
     _reset_) declare -ga GS_FRAME_CELLS=() ;;
     _restore-def_)
