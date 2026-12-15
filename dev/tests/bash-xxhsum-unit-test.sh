@@ -6,7 +6,7 @@
 tl=$(git rev-parse --show-toplevel)
 sources=(${tl}/dev/tests/test-funcs)
 sources+=(${tl}/static/client/functions/{math,logging,utility})
-sources+=(${tl}/static/client/sources/xxhsum/xxhsum)
+sources+=(${tl}/static/lib/xxhsum/xxhsum)
 for s in ${sources[@]}; do source $s; done
 
 command xxhsum <<<"test" &>/dev/null || {
@@ -14,7 +14,7 @@ command xxhsum <<<"test" &>/dev/null || {
   exit 1
 }
 
-echo "Unit test for static/client/sources/xxhsum started"
+echo "Unit test for static/lib/xxhsum started"
 
 run_xxhsum_tests() {
   local total=0 pass=0 fail=0 file

@@ -25,15 +25,16 @@
 ##
 
 __GS_IMPORTS=(
-  sources/cmdenv/cmdenv
-  sources/tput/tput
+  lib/{cmdenv/cmdenv,tput/tput,stacktrace/stacktrace,xxhsum/xxhsum}
   functions/{docs,fetcher,logging,math,messenger,output,prompts,utility}
 )
 
 for import in ${__GS_IMPORTS[@]}; do
-  __gs_source_file $import
+  prefix=static
+  [[ "$import" =~ ^"functions" ]] && prefix=static/client
+  __gs_source_file $import $prefix
 done
-unset import __GS_IMPORTS
+unset import prefix __GS_IMPORTS
 
 game() {
   __gs_longopts "$@" && return

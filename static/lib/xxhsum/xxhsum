@@ -43,6 +43,8 @@
 # It is really here because it is cool, but also as a useful fallback to reduce
 #   dependencies
 
+command -v xxhsum &>/dev/null && return 0
+
 xxhsum() {
   # Runs xxhsum command if available with all args
   # Bash version supports multiple filename args with -H0 or -H1

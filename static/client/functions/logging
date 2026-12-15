@@ -27,7 +27,7 @@ GS_DEBUGLEVEL=0
 # __gs_debugmsg "MSG" [LEVEL=(0-9)+]
 __gs_debugmsg() {
   (( $GS_DEBUGLEVEL < ${2:-1} )) && return
-  echo -e "${FUNCNAME[-1]}: [\033[35;1mD${2:-1}\033[0m] $1" 1>&2
+  echo -e "${FUNCNAME[-1]}: [\033[38;2;255;0;255;1mD${2:-1}\033[0m] $1" 1>&2
 }
 
 # __gs_setdebug [-v[v[v[...]]]]
@@ -47,7 +47,9 @@ __gs_setdebug() {
 
 # __gs_errormsg "ERR" [FATALFLAG]
 __gs_errormsg() {
-  echo -e "${FUNCNAME[-1]}: [\033[31;1m${2:+FATAL }ERROR\033[0m] $1" 1>&2
+  echo -e "${FUNCNAME[-1]}: [\033[38;2;255;0;0;1m${2:+FATAL }ERROR\033[0m] $1" 1>&2
+  ((GS_DEBUGLEVEL)) && stacktrace
+  return 0
 }
 
 # __gs_infomsg "MSG" ["FLAGS"]
@@ -57,6 +59,6 @@ __gs_infomsg() {
 
 # __gs_warnmsg "MSG"
 __gs_warnmsg() {
-  echo -e "${FUNCNAME[-1]}: [\033[93;1mWARN\033[0m] $1" 1>&2
+  echo -e "${FUNCNAME[-1]}: [\033[38;2;255;255;0;1mWARN\033[0m] $1" 1>&2
 }
 
