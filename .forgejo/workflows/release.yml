@@ -1,0 +1,146 @@
+name: Release Gameserver
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v*'
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    defaults:
+      run:
+        shell: bash
+
+    env:
+      CONTAINER_RUNTIME: docker
+      BASH_VERSION_REQUIRED: '5.3'
+      ZIG_VERSION_REQUIRED: '0.17.1'
+      GIT_CONFIG_COUNT: '1'
+      GIT_CONFIG_KEY_0: 'url.https://github.com/.insteadOf'
+      GIT_CONFIG_VALUE_0: 'git@github.com:'
+
+    steps:
+      - name: Checkout repository
+        uses: https://data.forgejo.org/actions/checkout@v4
+        with:
+          submodules: false
+          persist-credentials: false
+
+      - name: Install build dependencies
+        run: |
+          packages=(build-essential bison bsdextrautils curl ca-certificates xxhash git jq gzip tar xz-utils)
+          elevate=()
+          if (( EUID != 0 )); then
+            elevate=(sudo)
+          fi
+          "${elevate[@]}" apt-get update
+          "${elevate[@]}" apt-get install -y --no-install-recommends "${packages[@]}"
+
+      - name: Initialize submodules
+        run: git submodule update --init --recursive
+
+      - name: Install Bash 5.3
+        run: |
+          work=$(mktemp -d)
+          trap 'rm -rf "$work"' EXIT
+          prefix="$RUNNER_TEMP/bash-$BASH_VERSION_REQUIRED"
+
+          mirrors=(
+            https://ftpmirror.gnu.org/bash
+            https://ftp.osuosl.org/pub/gnu/bash
+            https://mirrors.ibiblio.org/gnu/bash
+            https://ftp.gnu.org.uk/gnu/bash
+            https://mirrors.nic.funet.fi/pub/gnu/ftp.gnu.org/gnu/bash
+            https://ftp.kaist.ac.kr/gnu/bash
+          )
+
+          downloaded=false
+
+          for mirror in "${mirrors[@]}"; do
+            echo "Attempting download from $mirror"
+
+            if curl -fL --connect-timeout 10 --max-time 120 --retry 1 \
+              "$mirror/bash-$BASH_VERSION_REQUIRED.tar.gz" \
+              -o "$work/bash.tar.gz"; then
+              downloaded=true
+              break
+            fi
+          done
+
+          "$downloaded" || {
+            echo "ERROR: All Bash mirrors failed" >&2
+            exit 1
+          }
+          tar -xzf "$work/bash.tar.gz" -C "$work"
+          cd "$work/bash-$BASH_VERSION_REQUIRED"
+          ./configure --prefix="$prefix"
+          make -j"$(nproc)"
+          make install
+          printf '%s\n' "$prefix/bin" >> "$GITHUB_PATH"
+
+      - name: Install Zig 0.17.1
+        uses: mlugg/setup-zig@v2
+        with:
+          version: ${{ env.ZIG_VERSION_REQUIRED }}
+
+      - name: Verify toolchain
+        run: |
+          bash --version
+          zig version
+          [[ $(bash -c 'printf "%s.%s" "${BASH_VERSINFO[0]}" "${BASH_VERSINFO[1]}"') == "$BASH_VERSION_REQUIRED" ]]
+          [[ $(zig version) == "$ZIG_VERSION_REQUIRED" ]]
+          docker version
+          command -v jq xxhsum
+
+      - name: Verify release version
+        id: version
+        run: |
+          version=$(sed -n 's/__version__ = "\(.*\)"/\1/p' server/__init__.py)
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]
+          if [[ "$GITHUB_REF" == refs/tags/* && "$GITHUB_REF_NAME" != "v$version" ]]; then
+            echo "Tag $GITHUB_REF_NAME does not match source version $version" >&2
+            exit 1
+          fi
+          printf 'version=%s\n' "$version" >> "$GITHUB_OUTPUT"
+
+      - name: Build, test and package
+        run: |
+          rm -rf dist
+          make release
+
+      - name: Verify release archive
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          archive="gameserver-$VERSION-linux-amd64.tar.gz"
+          cd dist
+          sha256sum -c "$archive.sha256"
+          stage=$(mktemp -d)
+          trap 'rm -rf "$stage"' EXIT
+          tar -xzf "$archive" -C "$stage"
+          (
+            cd "$stage/gameserver-$VERSION"
+            sha256sum -c SHA256SUMS
+            [[ $(cat VERSION) == "$VERSION" ]]
+            for file in images.tar compose.yaml install.sh backup.sh restore.sh config.json-template; do
+              [[ -s "$file" ]] || exit 1
+            done
+          )
+          ls -lh
+
+      - name: Publish Forgejo release
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+        uses: https://data.forgejo.org/actions/forgejo-release@v2.13.4
+        with:
+          direction: upload
+          url: ${{ github.server_url }}
+          repo: ${{ github.repository }}
+          token: ${{ github.token }}
+          tag: ${{ github.ref_name }}
+          release-dir: dist
+          prerelease: ${{ contains(github.ref_name, '-') }}
+

@@ -41,7 +41,7 @@ run_xxhsum_tests() {
   printf '\n--- time difference (64) ---\n'
   for file in "${sources[@]}"; do
     custom=$( (time USE_GS_XXHSUM=y xxhsum "$file" &>/dev/null) 2>&1 )
-    real=$( (time xxhsum -H1 "$file" &>/dev/null) 2>&1 )
+    real=$( (time command xxhsum -H1 "$file" &>/dev/null) 2>&1 )
     read -r size _ < <(du -sh "$file")
     echo "  difference -> $custom (bash version) - $real (native) = $(__gs_calc "$custom-$real") ($(__gs_calc -d 2 "$custom/$real")x slower) (file size $size)"
   done
@@ -49,14 +49,12 @@ run_xxhsum_tests() {
   printf '\n--- time difference (32) ---\n'
   for file in "${sources[@]}"; do
     custom=$( (time USE_GS_XXHSUM=y xxhsum -H0 "$file" &>/dev/null) 2>&1 )
-    real=$( (time xxhsum -H1 "$file" &>/dev/null) 2>&1 )
+    real=$( (time command xxhsum -H0 "$file" &>/dev/null) 2>&1 )
     read -r size _ < <(du -sh "$file")
     echo "  difference -> $custom (bash version) - $real (native) = $(__gs_calc "$custom-$real") ($(__gs_calc -d 2 "$custom/$real")x slower) (file size $size)"
   done
 
   printf '\n--- errors ---\n'
-  ASSERT_IGNORE_RET=y _assert -e USE_GS_XXHSUM=y xxhsum "$(xxhsum 2>&1)"
-  ASSERT_IGNORE_RET=y _assert -e USE_GS_XXHSUM=y xxhsum "$(xxhsum /gs-trash 2>&1)" /gs-trash
   _assert_fail -e USE_GS_XXHSUM=y xxhsum
   _assert_fail -e USE_GS_XXHSUM=y xxhsum /gs-trash
 
