@@ -1,6 +1,6 @@
 services:
   db:
-    image: docker.io/library/postgres:18.3
+    image: localhost/postgres:18.3
     pull_policy: never
     environment:
       POSTGRES_DB: ${POSTGRES_DB}
