@@ -55,9 +55,7 @@
 ## Author: Daniel Tucker <github.com/Vision940>
 ##
 
-__gs_logged_in() {
-  [[ -n "$GS_API_KEY" && "$GS_USER_STATE" == "Loggedin" ]]
-}
+__gs_logged_in() [[ -n "$GS_API_KEY" && "$GS_USER_STATE" == "Loggedin" ]]
 
 __gs_api_key() {
   local action="$1"
@@ -352,7 +350,5 @@ __gs_request() {
   esac
 }
 
-__gs_ping() {
-  [[ "gs-pong" == "$(curl -m 0.2 -sfL "$GS_URL/ping")" ]]
-}
+__gs_ping() [[ "gs-pong" == "$(curl -m 0.2 -sfL "$GS_URL/ping")" ]]
 

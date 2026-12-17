@@ -35,6 +35,7 @@ __gs_{{ game.cmd_name }}_imports {{ game.imports | join(' ') }}
 
 # Provide rendered user-facing game command
 {{ game.cmd_name }}() {
+  __gs_shell_state_check || return
   {% if game.min_bash %}
   __gs_bash_ver_check {{ game.min_bash }} || {
     __gs_errormsg "$FUNCNAME requires bash >= {{ game.min_bash }} to run"

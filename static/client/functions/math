@@ -29,10 +29,8 @@
 ##     calling with -r will save result to RETVAR instead of printing it
 ##     calling with -d will set a fixed number of decimal places between 0-10
 ##     calling with -p will limit precision to what can be handled instead of erroring
-##
-## Aliases:
-##   calc EXPR
-##     if calc is not a command in the user's env, calc is aliased to __gs_calc
+##   calc [-h|--help|help] [-i] [-r RETVAR] [-d 0-10] [-p] EXPR
+##     calc exposes __gs_calc in the local environment if calc is not an existing cmd
 ##
 ## Author: Daniel Tucker <github.com/Vision940>
 ##

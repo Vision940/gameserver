@@ -37,6 +37,7 @@ done
 unset import prefix __GS_IMPORTS
 
 game() {
+  __gs_shell_state_check || return
   __gs_longopts "$@" && return
   (( $? == 2 )) && shift
   __gs_setdebug $1 || shift

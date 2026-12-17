@@ -23,6 +23,8 @@ GS_GAME_SOURCES="{{ game_list | map(attribute='source_name') | list | join(' ') 
 
 {% for game in game_list %}
 {{ game.cmd_name }}() {
+  __gs_shell_state_check || return
+
   local opt OPTIND OPTARG logger=__gs_infomsg
   while getopts ':q' opt; do
     case "$opt" in

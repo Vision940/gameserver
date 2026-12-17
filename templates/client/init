@@ -21,6 +21,10 @@
 ##     default ROUTE is static/client
 ##   __gs_deps_check
 ##     function that runs one time on init source to check gameserver dependencies
+##   __gs_shell_state_check
+##     function that runs on init to ensure shell is not in unexpected state
+##     only checks for flags/variable settings that would break functionality
+##     remains in env for calling at the top of gameserver functions
 ##   gameinit [-u USERNAME] [-c|-C]
 ##     function to source game command after init script sourced
 ##     automatically runs on source if $@ is populated
@@ -39,15 +43,15 @@
 # Check if user sourced
 # Only necessary in init bc game cmds handle all other code sourced from server
 if ! ( return 0 2>/dev/null ); then
-  echo -e "gameserver: [\033[31;1mFATAL ERROR\033[0m] The game server init script is meant to be sourced." 1>&2
-  echo -e "gameserver: [\033[31;1mFATAL ERROR\033[0m] Please source this script to proceed." 1>&2
+  echo -e "gameserver: [\033[38;2;255;0;0;1mFATAL ERROR\033[0m] The game server init script is meant to be sourced." 1>&2
+  echo -e "gameserver: [\033[38;2;255;0;0;1mFATAL ERROR\033[0m] Please source this script to proceed." 1>&2
   exit 1
 fi
 
 # This is functionized so nothing remains client-side if error on init
 __gs_deps_check() {
   # Self destruct on first run
-  unset -f __gs_deps_check
+  unset -f $FUNCNAME
 
   #TODO: Can't assume coreutils are gnu... weird implications to this
   # Only checking mkfifo from coreutils despite using tty and others
@@ -73,13 +77,68 @@ __gs_deps_check() {
   # Check for possibly missing dependencies
   for dep in ${__GS_DEPS[@]}; do
     if ! command -v $dep &>/dev/null; then
-      echo -e "gameserver: [\033[31;1mFATAL ERROR\033[0m] \`${dep}\` is a required dependency of the gameserver." 1>&2
-      echo -e "gameserver: [\033[31;1mFATAL ERROR\033[0m] Please install the \`${dep}\` command with your package manager before sourcing." 1>&2
+      echo -e "gameserver: [\033[38;2;255;0;0;1mFATAL ERROR\033[0m] \`${dep}\` is a required dependency of the gameserver." 1>&2
+      echo -e "gameserver: [\033[38;2;255;0;0;1mFATAL ERROR\033[0m] Please install the \`${dep}\` command with your package manager before sourcing." 1>&2
       return 1
     fi
   done
 }
 __gs_deps_check || return 1
+
+__gs_shell_state_check() {
+  local unsupportedSetOpts=(
+    allexport
+    errexit
+    functrace
+    noglob
+    nounset
+    pipefail
+    posix
+    noclobber
+  )
+
+  local opt
+  for opt in "${unsupportedSetOpts[@]}"; do
+    if [[ -o "$opt" ]]; then
+      echo -e "gameserver: [\033[38;2;255;0;0;1mFATAL ERROR\033[0m] Detected unsupported shell option: $opt" 1>&2
+      [[ -z "${GS_URL:-}" ]] && unset -f "$FUNCNAME"
+      return 1
+    fi
+  done
+
+  if [[ ! -o "braceexpand" ]]; then
+    echo -e "gameserver: [\033[38;2;255;0;0;1mFATAL ERROR\033[0m] Missing required shell option: braceexpand" 1>&2
+    [[ -z "${GS_URL:-}" ]] && unset -f "$FUNCNAME"
+    return 1
+  fi
+
+  local unsupportedShoptOpts=(
+    extdebug
+    failglob
+    localvar_inherit
+    nocasematch
+    nullglob
+    restricted_shell
+  )
+
+  for opt in "${unsupportedShoptOpts[@]}"; do
+    if shopt -q "$opt" 2>/dev/null; then
+      echo -e "gameserver: [\033[38;2;255;0;0;1mFATAL ERROR\033[0m] Detected unsupported shell option: $opt" 1>&2
+      [[ -z "${GS_URL:-}" ]] && unset -f "$FUNCNAME"
+      return 1
+    fi
+  done
+
+  # Expect Standard IFS
+  if [[ "${IFS-}" != $' \t\n' ]]; then
+    echo -e "gameserver: [\033[38;2;255;0;0;1mFATAL ERROR\033[0m] Detected non-standard IFS" 1>&2
+    [[ -z "${GS_URL:-}" ]] && unset -f "$FUNCNAME"
+    return 1
+  fi
+
+  return 0
+}
+__gs_shell_state_check || return 1
 
 # These are set from server at source
 export GS_SERVER_VER="{{ server_ver }}"
@@ -132,11 +191,11 @@ gameinit() {
   # Create data/config dirs
   for dir in "$GS_CONFIG_DIR" "$GS_DATA_DIR" "$GS_STATE_DIR"; do
     command mkdir -m 755 -p "$dir" &>/dev/null || {
-      echo -e "gameserver: [\033[31;1mFATAL ERROR\033[0m] Could not create directory at $dir." 1>&2
+      echo -e "gameserver: [\033[38;2;255;0;0;1mFATAL ERROR\033[0m] Could not create directory at $dir." 1>&2
       return 1
     }
     [[ -d "$dir" ]] || {
-      echo -e "gameserver: [\033[31;1mFATAL ERROR\033[0m] Location $dir is not a directory." 1>&2
+      echo -e "gameserver: [\033[38;2;255;0;0;1mFATAL ERROR\033[0m] Location $dir is not a directory." 1>&2
       return 1
     }
   done
@@ -149,18 +208,18 @@ gameinit() {
     dir="${!target}/$dir"
 
     command mkdir -m 755 -p "$dir" &>/dev/null || {
-      echo -e "gameserver: [\033[31;1mFATAL ERROR\033[0m] Could not create directory at $dir." 1>&2
+      echo -e "gameserver: [\033[38;2;255;0;0;1mFATAL ERROR\033[0m] Could not create directory at $dir." 1>&2
       return 1
     }
     [[ -d "$dir" ]] || {
-      echo -e "gameserver: [\033[31;1mFATAL ERROR\033[0m] Location $dir is not a directory." 1>&2
+      echo -e "gameserver: [\033[38;2;255;0;0;1mFATAL ERROR\033[0m] Location $dir is not a directory." 1>&2
       return 1
     }
   }
 
   # Source game command
   __gs_source_file game || {
-    echo -e "gameserver: [\033[31;1mFATAL ERROR\033[0m] Could not source game command." 1>&2
+    echo -e "gameserver: [\033[38;2;255;0;0;1mFATAL ERROR\033[0m] Could not source game command." 1>&2
     return 1
   }
 
