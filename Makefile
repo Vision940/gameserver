@@ -1,25 +1,25 @@
 TARGET := $(word 2,$(MAKECMDGOALS))
 SPRITE_DIR := static/games/$(TARGET)/assets/sprites
 TEST_DIR := dev/tests
+VERSION := $(shell sed -n 's/__version__ = "\(.*\)"/\1/p' server/__init__.py)
 
 #TODO: add ascii to make ascii to sprite
 #TODO: add devserver business
 #TODO: support game build scripts (for loadables, release prep, etc)
-.PHONY: sprites test builtins
+.PHONY: sprites test builtins release
 sprites:
-	@TARGET=$(TARGET); \
-	if [ -z "$$TARGET" ]; then \
-		echo 'Usage: make sprites <target> (defaulting to all)'; \
-		TARGET="all"; \
-	fi; \
-	if [ "$$TARGET" = "all" ]; then \
-		find static/games -type d -name sprites | while read dir; do \
-			echo "Generating sprites in $$dir"; \
-			find "$$dir" -type f -name '*.txt' -exec dev/gensprite {} \;; \
-		done; \
+	@set -e; \
+	if [ -z "$(TARGET)" ] || [ "$(TARGET)" = "all" ]; then \
+		root=static/games; \
 	else \
-		find "$(SPRITE_DIR)" -type f -name '*.txt' -exec dev/gensprite {} \;; \
-	fi
+		root="$(SPRITE_DIR)"; \
+	fi; \
+	find "$$root" -type f -path '*/sprites/*' -name '*.txt' \
+		-exec bash -c '\
+			for sprite; do \
+				dev/gensprite "$$sprite" || exit 1; \
+			done \
+		' bash {} +
 
 test:
 	@set -e; \
@@ -37,6 +37,9 @@ builtins:
 		(cd "$$dir" && zig build \
 			--prefix "$(CURDIR)/static/games/default/assets/builtins/$$name"); \
 	done
+
+release:
+	bash release/build.sh $(VERSION)
 
 %:
 	@:

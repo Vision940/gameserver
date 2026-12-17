@@ -1,0 +1,16 @@
+.git
+**/.git
+.github
+.forgejo
+**/__pycache__
+**/*.pyc
+
+venv/
+data/
+dist/
+builtins/
+dev/
+release/
+
+.env
+

@@ -2,15 +2,19 @@
 
 import os
 import shutil
+import subprocess
 import sys
 
-CFG_TEMPLATE = "release/config.json-template"
-DEV_CONFIG = "data/dev-config.json"
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+CFG_TEMPLATE = ROOT / "release/config.json-template"
+DEV_CONFIG = ROOT / "data/dev-config.json"
+GAMES_DIR = ROOT / "static/games"
 
 # Work either as `python3 -m scripts.dev-install` or `python3 scripts/dev-install.py`
-ROOT = os.path.abspath(f"{os.path.dirname(os.path.abspath(__file__))}/..")
-if ROOT not in sys.path:
-    sys.path.insert(0, ROOT)
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
 
 from server.funcs import json  # load_json/save_json helpers
 
@@ -44,6 +48,33 @@ def dev_install():
     return 0
 
 
+def install_games():
+    for script in sorted(GAMES_DIR.glob("**/release/install.sh")):
+        game_dir = script.parent.parent
+
+        print(f"INFO: Installing {game_dir.name}", flush=True)
+
+        try:
+            subprocess.run(["bash", str(script)], cwd=game_dir, check=True)
+        except (subprocess.CalledProcessError, OSError) as error:
+            print(f"ERROR: Failed to install {game_dir.name}: {error}", file=sys.stderr)
+            return 1
+
+    return 0
+
+
+def install():
+    os.chdir(ROOT)
+
+    if dev_install() != 0:
+        return 1
+
+    if install_games() != 0:
+        return 1
+
+    return 0
+
+
 if __name__ == "__main__":
-    raise SystemExit(dev_install())
+    raise SystemExit(install())
 

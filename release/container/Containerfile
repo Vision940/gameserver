@@ -1,0 +1,20 @@
+FROM python:3.12-slim
+
+WORKDIR /opt/gameserver
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends bash jq tzdata \
+    && rm -rf /var/lib/apt/lists/*
+
+ENV PYTHONDONTWRITEBYTECODE=1
+ENV PYTHONUNBUFFERED=1
+
+COPY requirements.txt /opt/gameserver/requirements.txt
+RUN python3 -m pip install --no-cache-dir -r requirements.txt
+
+COPY . /opt/gameserver
+
+EXPOSE 9400
+
+CMD ["python3", "gameserver.py"]
+

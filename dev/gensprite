@@ -47,15 +47,16 @@ gensprite_main() {
   echo "using palette '$palette'"
 
   # Generate bmp
-  bash dev/lib/sprite-to-bmp -p "$palette" -o "$bmptemp" < "$spritefile" 2>/dev/null
+  bash dev/lib/sprite-to-bmp -p "$palette" -o "$bmptemp" < "$spritefile" 2>/dev/null || return 1
   # Generate sprtxt if .ascii exists
   [[ -f "$ascii" ]] && {
     bash dev/lib/text-sprite "$ascii" "$sprtxttemp" || return 1
   }
-  bash dev/lib/view-bmp -s "$sprtxttemp" -i "$bmptemp" -a 2>/dev/null > "$spriteout"
+  bash dev/lib/view-bmp -s "$sprtxttemp" -i "$bmptemp" -a 2>/dev/null > "$spriteout" || return 1
   echo "created sprite '$spriteout'"
   \rm -v "$bmptemp"
   [[ -f "$sprtxttemp" ]] && \rm -v "$sprtxttemp"
+  return 0
 }
 
 gensprite_main "$@"
