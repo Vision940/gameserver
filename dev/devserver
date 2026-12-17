@@ -127,7 +127,7 @@ devserver() {
       __gs_infomsg "Running migrations..."
       venv/bin/python3 -m scripts.migrate || return 1
       __gs_infomsg "Starting server..."
-      venv/bin/python3 gameserver.py
+      venv/bin/python3 gameserver.py --debug
     ;;
     _clean_)
       __gs_infomsg "Cleaning devserver..."

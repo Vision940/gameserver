@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 
+import argparse
 import signal
 
 from flask import (
@@ -8,6 +9,8 @@ from flask import (
     request,
     Response
 )
+
+from waitress import serve
 
 from server import config # server config loader
 from server import db # db connection handling
@@ -95,5 +98,15 @@ def alias_completion(name):
 ########
 
 if __name__ == '__main__':
-    app.run(host=CONFIG.host, port=CONFIG.port, debug=True, threaded=True)
+    parser = argparse.ArgumentParser(description="Gameserver args")
+
+    parser.add_argument("--debug", action="store_true",
+                        help="Run gameserver with the flask dev server")
+
+    args = parser.parse_args()
+
+    if args.debug:
+        app.run(host=CONFIG.host, port=CONFIG.port, debug=True, threaded=True)
+    else:
+        serve(app, host=CONFIG.host, port=CONFIG.port)
 
