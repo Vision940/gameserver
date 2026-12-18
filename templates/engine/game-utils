@@ -74,6 +74,7 @@ __gs_{{ game.cmd_name }}_term() {
 
       __gs_calc -ir GS_X_START "${COLUMNS}/2-${real_x}/2"
       __gs_calc -ir GS_Y_START "${LINES}/2-${real_y}/2" # Should be 0
+      export GS_X_START GS_Y_START
       export GS_X_LEN=${real_x}
       export GS_Y_LEN=${real_y}
       export GS_X_CENTER=$(( real_x / 2 ))

@@ -3,7 +3,7 @@ FROM python:3.14-slim
 WORKDIR /opt/gameserver
 
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends bash jq tzdata \
+    && apt-get install -y --no-install-recommends bash groff jq tzdata \
     && rm -rf /var/lib/apt/lists/*
 
 ENV PYTHONDONTWRITEBYTECODE=1

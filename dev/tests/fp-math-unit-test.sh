@@ -87,6 +87,7 @@ run_math_tests() {
   _assert __gs_calc '1.33'      -d 2 '4/3'
   _assert __gs_calc '1.333333'  -d 6 '4/3'
   _assert __gs_calc '1'         -d 0 '4/3'
+  _assert __gs_calc '0'         -i '124/2-123/2'
 
   printf '\n--- expected failures ---\n'
   _assert_fail __gs_fp div 1 0

@@ -32,7 +32,7 @@ archive="${name}-linux-amd64.tar.gz"
 git submodule update --init --recursive || exit 1
 
 # Generate runtime assets
-make SHELL="$(command -v bash)" sprites || exit 1
+make SHELL="$(command -v bash)" sprites  || exit 1
 make SHELL="$(command -v bash)" builtins || exit 1
 
 # Run tests

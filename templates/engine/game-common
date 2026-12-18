@@ -65,13 +65,13 @@ __gs_{{ game.cmd_name }}_common() {
       __gs_mouse init || return 1
       {% endif %}
       # Set up event env
-      __gs_event setup
+      __gs_event setup || return 1
       # Set up scene env
-      __gs_scene_manager setup
+      __gs_scene_manager setup || return 1
       # Set up node/widget envs
-      __gs_node_manager setup
+      __gs_node_manager setup || return 1
       # Set up frame env
-      __gs_frame setup
+      __gs_frame setup || return 1
     ;;
     _deinit_)
       # Remove game name and exit tracker from env

@@ -132,7 +132,10 @@ game() {
       fi
     ;;
     _users_) : See user info
-      resp=$(__gs_curl_post api/user msgType list) || return 1
+      local all=false
+      case _$1_$2_ in _users_all_) all=true ;; esac # sorry, this is for auto-subcompletion
+
+      resp=$(__gs_curl_post api/user msgType list allUsers $all) || return 1
       if jq -e ".admin == true" <<<"$resp" &>/dev/null; then
         __gs_json_to_table \
           -d "users" -a \
@@ -141,10 +144,12 @@ game() {
           "Status Reason:status_reason" "Status Time:status_at" \
           "Last Seen:last_seen_at"
       else
+        local extra
+        $all && extra="Status:status"
         __gs_json_to_table \
           -d "users" -a \
           -j "$resp" \
-          Username:username Status:status "Last Seen:last_seen_at"
+          Username:username $extra "Last Seen:last_seen_at"
       fi
     ;;
     _help_) : Open game help

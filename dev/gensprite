@@ -56,7 +56,7 @@ gensprite_main() {
   echo "created sprite '$spriteout'"
   \rm -v "$bmptemp"
   [[ -f "$sprtxttemp" ]] && \rm -v "$sprtxttemp"
-  return 0
+  [[ -f "$spriteout" ]]
 }
 
 gensprite_main "$@"

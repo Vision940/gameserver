@@ -211,10 +211,12 @@ def list_users(req: UserListReq) -> ApiResp:
 
     rows = []
     table = "detailed_user_profiles" if req.userIsAdmin else "user_profiles"
+    addtl = '' if req.allUsers else "WHERE status = 'approved'"
     rows = db.fetch_rows(
        f"""
         SELECT *
         FROM {table}
+        {addtl}
         """
     )
 

@@ -18,7 +18,11 @@ class UserPasswdReq(ApiReq):
     password: str
 
 
+@dataclass
+class UserListReq(ApiReq):
+    allUsers: bool = False
+
+
 class UserCancelReq(ApiReq): ...
-class UserListReq(ApiReq): ...
 class UserWhoamiReq(ApiReq): ...
 

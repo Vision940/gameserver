@@ -499,7 +499,10 @@ __gs_calc() {
   fi
 
   __gs_calc__cleanup
-  $int && REPLY=${REPLY%.*}
+  $int && {
+    REPLY=${REPLY%.*}
+    [[ -z "$REPLY" ]] && REPLY=0
+  }
   if [[ -n $decPlaces && $REPLY =~ ^(-?)([0-9]*)(\.([0-9]+))?$ ]]; then
     local sign="${BASH_REMATCH[1]}"
     local whole="${BASH_REMATCH[2]:-0}"
