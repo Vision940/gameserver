@@ -60,6 +60,7 @@ $CONTAINER_RUNTIME save "${saveArgs[@]}" -o "$bundle/images.tar" "$app" "$postgr
 # Copy/create release files
 cp release/{install,backup,restore}.sh "$bundle/" || exit 1
 cp release/config.json-template "$bundle/" || exit 1
+cp CHANGELOG.md "$bundle/" || exit 1
 sed "s/<VERSION>/$version/g" release/compose.yaml.in > "$bundle/compose.yaml" || exit 1
 printf '%s\n' "$version" > "$bundle/VERSION" || exit 1
 

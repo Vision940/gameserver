@@ -1,0 +1,45 @@
+# Changelog
+
+All notable changes to this project will be documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+### Added
+
+- This file, to track future changes as releases happen.
+- Descriptions of previous releases backfilled.
+- Workflows include release notes from this file, and this file is included in releases in full.
+
+## [0.1.0-alpha.1] - 2026-12-18
+
+First release in which boom online works as expected. Tic Tac Toe rendering on RHEL systems (and likely other distros) is broken due to find 4.11+ regex syntax in sprite caching engine.
+
+### Added
+
+- `game users all` added to retain old `game users` functionality.
+
+### Changed
+
+- `game users` now displays only currently approved users of the server.
+
+### Fixed
+
+- Fix broken use case for `calc -i` when the answer was -1 < 0 < 1.
+- Remove outdated need for BOOMSITE to be set to initialize boom.
+- Add explicit return 1 to game-common initialization.
+- Add groff to released app container.
+- Expose server on 0.0.0.0 in compose file.
+
+## [0.1.0-alpha] - 2026-12-17 [YANKED]
+
+0.1.0-alpha is the first alpha release of the gameserver. The goal of this pre-release is to get what is currently working out to a deployed environment and to establish better CI/CD for the repository as a whole.
+
+This release led to a number of bug findings and fixes, and no games in this iteration of the engine worked out of the box in the deployed environment. This release also officially marks the first release of boom online.
+
+### Added
+
+- First release of game engine in alpha.
+- Release infrastructure and scripts.
+

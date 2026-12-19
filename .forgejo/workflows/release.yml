@@ -132,6 +132,11 @@ jobs:
           )
           ls -lh
 
+      - name: Generate release notes
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+        run: |
+          bash release/notes.sh "$GITHUB_REF_NAME" > release-notes.md
+
       - name: Publish Forgejo release
         if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
         uses: https://data.forgejo.org/actions/forgejo-release@v2.13.4
@@ -142,5 +147,6 @@ jobs:
           token: ${{ github.token }}
           tag: ${{ github.ref_name }}
           release-dir: dist
+          release-notes-file: release-notes.md
           prerelease: ${{ contains(github.ref_name, '-') }}
 
