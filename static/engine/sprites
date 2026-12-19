@@ -13,13 +13,25 @@ __gs_sprite() {
   case _${action}_ in
     _cache_)
       local file
+      local totFiles=0
+
       while read -r file; do
         if [[ "$file" =~ ".rawspr"$ ]]; then
           __gs_sprite_parser parse-rawspr "$file" || return 1
         else
           __gs_sprite_parser parse-spr "$file" || return 1
         fi
-      done < <(find ${GS_CACHE}/assets/sprites -regex '.*\.\(raw\)\{0,1\}spr')
+        ((totFiles++))
+      done < <(find "${GS_CACHE}/assets/sprites" \
+        \( -name '*.spr' -o -name '*.rawspr' \)) # grr, this is a portability fix
+      # The below works on find version 4.11+
+      #done < <(find ${GS_CACHE}/assets/sprites -regex '.*\.\(raw\)\{0,1\}spr')
+
+      ((totFiles > 0)) || {
+        __gs_errormsg "No sprites found to cache"
+        return 1
+      }
+      __gs_debugmsg "Cached $totFiles sprite files"
     ;;
     _cleanup_) __gs_unset_vars_from_prefixes GSS_ ;;
     _exists_)
