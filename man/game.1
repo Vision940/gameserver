@@ -1,29 +1,29 @@
-.TH GAME 1 "May 28, 2026" "0.0.2" "Game Server Commands"
+.TH GAME 1 "May 28, 2026" "{{ version }}" "Game Server Commands"
 .SH NAME
-game \- interface with game server to load games
+game \- interface with game server account handling
 .SH SYNOPSIS
 .B game
-.RI [ OPTS ]
+.I COMMAND
+.RI [ ARG ...]
+.br
+.B game
+.RB [ \-h | \-\-help | \-\-version ]
 .SH DESCRIPTION
 The
 .B game
-command allows users to log into / interact with games from the python game server backend.
+command provides game server clients with a command line interface for managing user accounts.
 .PP
-It is typically initialized in the current shell with:
-.PP
-.EX
-source <(curl -m 2 -sfL {{ url }})
-.EE
-.PP
-After initialization, the
+After client initialization with
+{{ man_ref("gameinit", scope="server") }},
+the
 .B game
-command can print help, log into the server, and reset user passwords.
+command log into the server, update itself, and reset user passwords.
 .PP
-Users can automatically source the
+The
 .B game
-command into their environments by adding the source command to their bash configuration file (typically ~/.bashrc).
+command also acts as a fallback for unknown options on game server games.
 .PP
-The games currently available to load are:
+The games currently available to run on this installation of the game server are:
 .RS
 .nf
 {{ game_list }}
@@ -39,7 +39,6 @@ Most games also can be accessed using a short alias name:
 .fi
 .RE
 .PP
-To see what the server sends on source, just curl the server link or check it out in a web browser!
 .SH OPTIONS
 .TP
 .B help
@@ -90,9 +89,8 @@ The resulting user table is more detailed if calling user is an admin.
 .RE
 .SH AUTHOR
 Written by Daniel Tucker <github.com/Vision940>
-{% if not html %}
-.SH HTML
-Check out the server docs site as well! <{{ url }}/man>
-{% endif %}
+{% if not html %}.SH HTML
+Check out the server docs site as well! <{{ url }}/man>{% endif %}
 .SH SEE ALSO
-.BR cmdenv (1)
+{{ man_ref("gameinit", scope="server", punctuation=",") }}
+{{ man_ref("<game>", scope="server") }}

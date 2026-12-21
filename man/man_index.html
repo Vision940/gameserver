@@ -7,12 +7,30 @@
 </head>
 <body>
   <h1>Game Server Man Pages</h1>
-  <ul>
-    {% for page in pages %}
-      <li>
-        <a href="{{ page.html_url }}">{{ page.name }}</a>
-      </li>
+  {% for scope, group in groups.items() %}
+  <section>
+    <h2>{{ group.title }}</h2>
+    <div class="doc-columns">
+    {% for suffix, heading in [ (".1", "Man Pages"), (".md", "Guides") ] %}
+      {% set pages = group.pages.values() | selectattr("suffix", "equalto", suffix) | list %}
+      {% if pages %}
+      <div class="doc-column">
+        <h3>{{ heading }}</h3>
+        <ul>
+        {% for page in pages %}
+          <li>
+            <a href="{{ url_for('man.doc_page', scope=scope, name=page.stem if suffix == '.1' else page.name) }}">
+              {{ page.stem }}
+            </a>
+          </li>
+        {% endfor %}
+        </ul>
+      </div>
+      {% endif %}
     {% endfor %}
-  </ul>
+    </div>
+  </section>
+  {% endfor %}
 </body>
 </html>
+

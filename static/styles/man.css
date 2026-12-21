@@ -17,3 +17,28 @@ pre {
   color: #e8e8e8;
 }
 
+section > h2 {
+    margin-bottom: 0.75rem;
+}
+
+.doc-column > h3 {
+    margin-top: 0;
+}
+
+.doc-columns {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 2rem;
+    align-items: start;
+}
+
+.doc-column:only-child {
+    grid-column: 1 / -1;
+}
+
+@media (max-width: 600px) {
+    .doc-columns {
+        grid-template-columns: 1fr;
+    }
+}
+

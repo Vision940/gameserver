@@ -1,0 +1,73 @@
+{% set cmd = game.cmd_name if game else "<game>" %}
+.TH "{{ cmd | upper }}" 1 "" "{{ version }}" "Game Server Commands"
+.SH NAME
+{{ cmd }}{% if game and game.short_name != game.cmd_name %}, {{ game.short_name }}{% endif %} \- launch {{ game.full_name if game else "a Vision Engine game" }}
+.SH SYNOPSIS
+{% if not game or game.has_main %}
+.B {{ cmd }}
+.RI [ DEBUG ]
+.B play
+.br
+{% endif %}
+.B {{ cmd }}
+.B help
+.br
+.B {{ cmd }}
+.RB [ \-h | \-\-help | \-\-version ]
+.br
+.B {{ cmd }}
+.I SERVER-COMMAND
+.RI [ ARG ...]
+.SH DESCRIPTION
+{% if game %}
+.B {{ cmd }}
+provides the game server launcher for {{ game.full_name }}.
+This game uses the default game launcher interface.
+{% else %}
+This man page is representative of all Vision Engine games that don't have their own listing on the man index page.
+.PP
+{% endif %}
+.PP
+Initialize the game server client with
+{{ man_ref("gameinit", scope="server") }}
+before launching a game.
+.SH COMMANDS
+{% if not game or game.has_main %}
+.TP
+.B play
+Launch the game.
+{% endif %}
+.TP
+.B help
+Display this manual page.
+.TP
+.I SERVER-COMMAND
+Forward a command to
+{{ man_ref(game.default_cmd) if game else man_ref('game', scope="server") }}.
+.SH OPTIONS
+.TP
+.BR \-h ", " \-\-help
+Display this manual page.
+.TP
+.B \-\-version
+Print the game version.
+.TP
+.BR {% if not game or game.has_main %} [\-\-savelog] " " {% endif %} \-v ", " \-vv ", " \-vvv ", " ...
+Enable increasing debug levels. {% if not game or game.has_main %} Optionally save off debug log. {% endif %}
+.SH REQUIREMENTS
+Bash {{ game.min_bash if game else "4.4" }} or later.
+{% if not game or game.has_main %}
+An interactive terminal with ANSI 256-color support.
+{% endif %}
+.SH EXAMPLES
+.EX
+{{ cmd }} --version
+{{ cmd }} help
+{% if not game or game.has_main %}{{ cmd }} play{% endif %}
+{% if not game or game.default_cmd == 'game' %}{{ cmd }} login{% endif %}
+.EE
+{% if not html %}.SH HTML
+Check out the server docs site as well! <{{ url }}/man>{% endif %}
+.SH SEE ALSO
+{{ man_ref("gameinit", scope="server", punctuation=",") }}
+{{ man_ref("game", scope="server") }}

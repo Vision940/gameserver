@@ -99,7 +99,6 @@ sprTxtCharAt() {
   result="${ sed -ne "/^#$row,$col:./s/^#$row,$col:\(.\).*$/\1/p" $file; }" || return 1
   local opts="${ sed -ne "/^#$row,$col:.:.*$/s/^#$row,$col:.:\(.*\)/\1/p" $file; }"
   [[ -n "$opts" && -n "$ansi" ]] && ansi="${opts};${ansi}"
-  [[ -n "$opts" && -n "$next_ansi" ]] && next_ansi="${opts};${next_ansi}"
   [[ -n "$result" ]] && REPLY="$result"
 }
 

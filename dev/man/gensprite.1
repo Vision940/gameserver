@@ -1,0 +1,22 @@
+.TH GENSPRITE 1 "Dec 19, 2026" "{{ version }}" "Game Server Commands"
+.SH NAME
+gensprite \- generate a raw terminal sprite
+.SH SYNOPSIS
+.B dev/gensprite
+.I FILE.txt
+.SH DESCRIPTION
+This script generates a .rawspr file from the .txt file passed in.
+It first generates a temporary bitmap image that gets translated into
+ANSI codes and half blocks to prepare the compiled image for terminal
+display.
+.PP
+Details on the sprite generation process (and the other filetypes that change
+the output .rawspr) are found in the Sprites guide on the server man page index.
+This script requires bash 5.3 or greater to generate sprites.
+.SH AUTHOR
+Written by Daniel Tucker <github.com/Vision940>
+{% if not html %}.SH HTML
+Check out the server docs site as well! <{{ url }}/man>{% endif %}
+.SH SEE ALSO
+{{ man_ref("gamedev", scope="dev", punctuation=",") }}
+{{ man_ref("devserver", scope="dev") }}

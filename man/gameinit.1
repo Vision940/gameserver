@@ -1,0 +1,59 @@
+.TH GAMEINIT 1 "Dec 19, 2026" "{{ version }}" "Game Server Commands"
+.SH NAME
+gameinit \- initialize game server client with an account
+.SH SYNOPSIS
+.B gameinit
+.RB [ \-u
+.IR USERNAME ]
+.RB [ \-c | \-C ]
+.br
+.B gameinit
+.RB [ \-h | \-\-help | \-\-version ]
+.SH DESCRIPTION
+The
+.B gameinit
+command allows user account request handling and controls sourcing the
+rest of the game server client suite. It is run on source of the server
+root if options are provided to the source command.
+.SH OPTIONS
+.TP
+.BI \-u " USERNAME"
+Set account name to log in. Defaults to the current user's name.
+.TP
+.B \-c
+Request account creation.
+.TP
+.B \-C
+Cancel an account creation request.
+.TP
+.BR \-h ", " \-\-help
+Display this manual page.
+.TP
+.B \-\-version
+Print the loaded game server client version.
+.SH EXAMPLES
+.PP
+Source, initialize, and log in:
+.EX
+source <(curl -sfL {{ url }})
+gameinit
+game login
+.EE
+.PP
+Request an account, then check account status:
+.EX
+gameinit -c -u gs-user
+gameinit -u gs-user
+.EE
+.PP
+Source and initialize at once:
+.EX
+source <(curl -sfL {{ url }}) -u gs-user
+.EE
+.SH AUTHOR
+Written by Daniel Tucker <github.com/Vision940>
+{% if not html %}.SH HTML
+Check out the server docs site as well! <{{ url }}/man>{% endif %}
+.SH SEE ALSO
+{{ man_ref("game", scope="server", punctuation=",") }}
+{{ man_ref("<game>", scope="server") }}

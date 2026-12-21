@@ -1,4 +1,5 @@
 Flask
+Markdown
 psycopg[binary,pool]
 bcrypt
 xxhash

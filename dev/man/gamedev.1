@@ -1,0 +1,37 @@
+.TH GAMEDEV 1 "Dec 19, 2026" "{{ version }}" "Game Server Commands"
+.SH NAME
+gamedev \- assist with authoring Vision Engine text sprites
+.SH SYNOPSIS
+.B dev/gamedev
+.I OPTIONS
+.PP
+.SH DESCRIPTION
+Nascent game development helper function.
+.PP
+Currently only contains helper for converting .ascii files to .txt sprites. This simplifies the creation of sprites comprised purely of text.
+.PP
+The gamedev script can be sourced for
+.B gamedev
+to be a command in the local environment.
+.SH OPTIONS
+.B gamedev ascii-to-txt
+.I ASCIIFILE
+.RI [ B " "
+.RI [ T ]]
+.RS
+.TP
+.I ASCIIFILE
+An existing file ending in .ascii.
+.TP
+.I B
+Background palette character (default b).
+.TP
+.I T
+Text foreground palette character (default dot).
+.SH AUTHOR
+Written by Daniel Tucker <github.com/Vision940>
+{% if not html %}.SH HTML
+Check out the server docs site as well! <{{ url }}/man>{% endif %}
+.SH SEE ALSO
+{{ man_ref("gensprite", scope="dev", punctuation=",") }}
+{{ man_ref("devserver", scope="dev") }}

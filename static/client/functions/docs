@@ -84,7 +84,7 @@ __gs_longopts() {
           return 0
         }
         GS_DEBUGFILE="./GS-$caller-$EPOCHSECONDS"
-        __gs_warnmsg "Saving debug output to $GS_DEBUGFILE"
+        __gs_warnmsg "Saving Vision Engine debug output to $GS_DEBUGFILE"
         return 2
       ;;
       '--') break ;;

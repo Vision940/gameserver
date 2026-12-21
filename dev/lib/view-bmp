@@ -69,8 +69,10 @@ print_half_blocks() {
             if [[ "$next_ansi" != "$ansi" ]]; then
                 suffix="esc[0m"
             fi
-            if [[ "$prev_ansi" == "$ansi" ]]; then
-                prefix=""
+            if [[ -n "$suffix" ]]; then
+              prev_ansi=""
+            else
+              prev_ansi="$ansi"
             fi
 
             # Full reset if not opaque

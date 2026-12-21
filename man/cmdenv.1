@@ -1,0 +1,56 @@
+.TH CMDENV 1 "Dec 19, 2026" "{{ version }}" "Game Server Commands"
+.SH NAME
+cmdenv, ce \- enter an interactive environment for a shell command
+.SH SYNOPSIS
+.B cmdenv
+.I COMMAND
+.br
+.B cmdenv
+.RB [ help | \-h | \-\-help ]
+.SH DESCRIPTION
+.B cmdenv
+creates a terminal environment with history support for any
+.I COMMAND
+given.
+.PP
+.B cmdenv
+attempts to provide completion for
+.I COMMAND.
+.PP
+.I ARGS
+run in command environment are evaluated as if running \`
+.I COMMAND ARGS
+\`.
+.PP
+The alias
+.B ce
+is defined if the name is available.
+.PP
+History is shared between command environments for the local user.
+.SH INTERACTIVE COMMANDS
+.TP
+.B help
+Invoke the wrapped command with --help.
+.TP
+.B ?
+Display cmdenv's interactive usage.
+.TP
+.B exit
+Return to the original shell. EOF (Ctrl-D) also exits.
+.TP
+.B Tab
+Attempt completion of the current argument.
+.TP
+.B Up, Down, PgUp, PgDown
+Navigate the shared cmdenv history.
+.SH EXAMPLE USAGE
+.EX
+cmdenv git
+>status
+>diff
+>add file.txt
+.EE
+.SH AUTHOR
+Written by Daniel Tucker <github.com/Vision940>
+{% if not html %}.SH HTML
+Check out the server docs site as well! <{{ url }}/man>{% endif %}

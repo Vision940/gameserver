@@ -6,7 +6,6 @@
 ##
 ## Also is able to draw text onto sprites using mapped .sprtxt files generated
 ##   from .ascii files - see dev sprite docs for more information
-#TODO: Figure a good way to doc dev - maybe a man page? sprites
 ##
 ## This is decidedly overkill for gs sprite purposes, but it is very cool and allows
 ##   us to have easy .bmp images generated of game sprites if that is ever needed

@@ -1,6 +1,6 @@
 # Gameserver lib
 
-Lib files should be standalone, they are sourced on every gameinit
+Lib files should be standalone, they are sourced on every gameinit.
 
 ## cmdenv
 

@@ -1,0 +1,41 @@
+.TH DEVSERVER 1 "Dec 19, 2026" "{{ version }}" "Game Server Commands"
+.SH NAME
+devserver \- run or reset a local game server development environment
+.SH SYNOPSIS
+.B dev/devserver run
+.RB [ fresh ]
+.br
+.B dev/devserver clean
+.SH DESCRIPTION
+Runs a development version of the game server. The server runs in the
+local environment with a containerized postgres. The development
+environment requires python version 3.14 or later and bash version 5.3
+or later.
+.PP
+The devserver script can be sourced for
+.B devserver
+to be a command in the local environment.
+.SH COMMANDS
+.TP
+.B run
+Start the database and debug server, keeping existing data.
+.TP
+.B run fresh
+Run
+.B clean
+then initialize a new development environment.
+.TP
+.B clean
+Remove the development postgres container, venv, data, and configs.
+.SH ENVIRONMENT
+.TP
+.B CONTAINER_RUNTIME
+Container runtime to use, defaults to 'sudo docker'.
+.SH AUTHOR
+Written by Daniel Tucker <github.com/Vision940>
+{% if not html %}.SH HTML
+Check out the server docs site as well! <{{ url }}/man>{% endif %}
+.SH SEE ALSO
+{{ man_ref("gamedev", scope="dev", punctuation=",") }}
+{{ man_ref("gensprite", scope="dev", punctuation=",") }}
+{{ man_ref("gameinit", scope="server") }}

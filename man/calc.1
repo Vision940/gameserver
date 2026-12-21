@@ -1,0 +1,84 @@
+.TH CALC 1 "Dec 19, 2026" "{{ version }}" "Game Server Commands"
+.SH NAME
+calc \- evaluate floating point math expressions in pure bash
+.SH SYNOPSIS
+.B calc
+.RB [ \-i ]
+.RB [ \-p ]
+.RB [ \-r
+.IR RETVAR ]
+.RB [ \-d
+.IR DECIMALS ]
+.I EXPR
+.SH DESCRIPTION
+The
+.B calc
+command command calculates the value of a mathematical expression using bash arithmetic.
+This is achieved by turning every digit into an integer.
+.PP
+Supported operations are addition
+.RB ( + ),
+subtraction
+.RB ( \- ),
+multiplication
+.RB ( * ),
+division
+.RB ( / ),
+and exponentiation
+.RB ( ^ ).
+Exponents must be integers.
+Parentheses, unary negation, and implicit multiplication are also supported.
+.PP
+By default, the result is printed. Use
+.B \-r
+to assign the result to a shell variable instead.
+.SH OPTIONS
+.TP
+.B \-i
+Truncate the final result to an integer.
+.TP
+.BI \-r " RETVAR"
+Store the result in the shell variable
+.I RETVAR
+instead of printing it.
+.TP
+.BI \-d " DECIMALS"
+Display the result with a fixed number of decimal places.
+.I DECIMALS
+is clamped to the range 0 to 10. Extra fractional digits are truncated.
+.TP
+.B \-p
+Limit precision to what the arithmetic routines can handle instead of
+returning an error when the requested precision cannot be supported due
+to an overflow.
+.TP
+.BR help ", " \-h ", " \-\-help
+Display this manual page.
+.SH OPERANDS
+.TP
+.I EXPR
+The mathematical expression to evaluate.
+.SH NOTE
+.B calc
+will only be defined in a user environment if it would not overwrite an existing
+command with the same name.
+.SH EXAMPLES
+.EX
+calc '2 + 3^2 * 4'
+.EE
+.EX
+calc '-2(3 + 4)'
+.EE
+.EX
+calc -i '7 / 2'
+.EE
+.EX
+calc -d 3 '1 / 8'
+.EE
+.EX
+calc -r result '3 * (4 + 2)^2'; echo "$result"
+.EE
+.SH AUTHOR
+Written by Daniel Tucker <github.com/Vision940>
+{% if not html %}.SH HTML
+Check out the server docs site as well! <{{ url }}/man>{% endif %}
