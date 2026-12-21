@@ -145,6 +145,7 @@ __gs_curl_post() {
 
   # Get version to use (game vs server)
   local caller=${FUNCNAME[-1]//-/_}
+  [[ " ${FUNCNAME[@]} " =~ " game " ]] && caller=server
   local verVar="GS_${caller^^}_VER"
   local version="${!verVar:-$GS_SERVER_VER}"
 
