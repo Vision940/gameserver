@@ -141,8 +141,16 @@ __gs_frame() {
     _save-def_)
       __gs_scene_manager top
       local currScene="$REPLY"
+
       local var="GS_FRAME_CELLS_DEF_${currScene^^}"
-      eval "$var"'=("${GS_FRAME_CELLS[@]}")'
+      local LC_ALL=C
+
+      if [[ "${GSB_LOADED[cparr]:-false}" == "true" ]]; then
+        builtin cparr GS_FRAME_CELLS "$var" || return 1
+      else
+        local -n defFrame="$var"
+        defFrame=("${GS_FRAME_CELLS[@]}")
+      fi
     ;;
     _setup_)
       declare -ga GS_FRAME_CELLS=()
