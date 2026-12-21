@@ -48,7 +48,7 @@ xxhsum() {
   # Bash version supports multiple filename args with -H0 or -H1
   # To force bash version, set USE_GS_XXHSUM in env or on call
 
-  [[ -z "$USE_GS_XXHSUM" ]] && command xxhsum --help &>/dev/null && { command xxhsum "$@"; return; }
+  [[ -z "$USE_GS_XXHSUM" ]] && type -P xxhsum &>/dev/null && { command xxhsum "$@"; return; }
   declare -F __gs_debugmsg &>/dev/null && __gs_debugmsg "Using bash xxhsum"
   declare -F __gs_warnmsg &>/dev/null || __gs_warnmsg() { echo "WARN: $@"; }
 

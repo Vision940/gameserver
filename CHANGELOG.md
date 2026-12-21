@@ -16,6 +16,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 
 - Sprite caching now uses more backwards compatible find command.
 - Sprite caching ensures at least 1 sprite was cached.
+- Wrapped xxhsum tests for xxhsum within bash.
 
 ## [0.1.0-alpha.1] - 2026-12-18
 
