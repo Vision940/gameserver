@@ -15,6 +15,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 - Games can provide their own man pages and guides.
 - Vision Engine provides default man page for games.
 - Documentation for dev and game server commands.
+- Boom submodule now has some markdown and man page documentation.
 
 ### Fixed
 
