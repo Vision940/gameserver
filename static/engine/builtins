@@ -228,7 +228,7 @@ __gs_builtin_path() {
   # Get bash C lib type
   while IFS= read -r line; do
     case $line in
-      */ld-musl-*.so.1|*/libc.musl-*.so.1)
+      */ld-musl-*.so.1|*/libc.musl-*.so.1|*/libc.so)
         abi=musl
         break
       ;;
