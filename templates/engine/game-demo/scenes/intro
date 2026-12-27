@@ -7,11 +7,11 @@ unset -f __gs_tictactoe_intro
 
 if ! declare -F __gs_{{ game.cmd_name }}_intro &>/dev/null; then
   __gs_{{ game.cmd_name }}_intro() {
-    local action="$1"
+    local action="$1" scene=intro
     __gs_required_args action || return 2
     case _${action}_ in
       _open_)
-        __gs_scene_manager push intro || return 1
+        __gs_scene_manager push $scene || return 1
         __gs_node init anim engine-intro -x 'c-1' -y c -s "animations/engine-intro-{{ game.intro_version }}/engine-intro" || return 1
       ;;
       _render_)
@@ -19,7 +19,7 @@ if ! declare -F __gs_{{ game.cmd_name }}_intro &>/dev/null; then
         $GS_PENDING_ANIMS || __gs_scene_manager move-to __gs_{{ game.cmd_name }}_title || return 1
       ;;
       _close_) __gs_node destroy engine-intro || return 1 ;&
-      *) __gs_scene "$@" intro || return 1 ;;
+      *) __gs_scene "$@" $scene || return 1 ;;
     esac
   }
 fi

@@ -11,14 +11,13 @@ __gs_textbox() {
       shift 2
 
       local inputFile sprite
-      local label= scrollbar=false
+      local scrollbar=false
       local opt OPTIND OPTARG
-      while getopts ':f:bp:l:' opt; do
+      while getopts ':f:bs:' opt; do
         case $opt in
           b) scrollbar=true ;;
           f) inputFile="$OPTARG" ;;
-          l) label="$OPTARG" ;;
-          p) sprite="$OPTARG" ;;
+          s) sprite="$OPTARG" ;;
           *) ((OPTIND--)); break ;;
         esac
       done
@@ -36,7 +35,12 @@ __gs_textbox() {
       }
       local txtFile="$REPLY"
 
-      #TODO: mapfile
+      declare -ga "GSW_TEXTBOX_CONTENT_${id}"
+      local -n lines="GSW_TEXTBOX_CONTENT_${id}"
+      mapfile -t lines < "$txtFile" || {
+        __gs_errormsg "Could not read file \"$txtFile\""
+        return 1
+      }
 
       # Init textbox node
       if [[ -n "$sprite" ]]; then
@@ -44,20 +48,31 @@ __gs_textbox() {
         __gs_node init textbox "$id" -s "$sprite" "$@" || return 2
       else
         # We don't have a sprite, derive w/h from text file
-        local w=
-        local h=
+        local w=0 h=${#lines[@]}
+
+        local line
+        for line in "${lines[@]}"; do
+          (( ${#line} > w )) && w=${#line}
+        done
         __gs_node init textbox "$id" -i -w "$w" -h "$h" "$@" || return 2
       fi
 
       # Set GSW vars
-      GSW_TEXTBOX_LABEL["$id"]="$label"
       GSW_TEXTBOX_SCROLLBAR["$id"]="$scrollbar"
-      GSW_TEXTBOX_SOURCE["$id"]="$txtFile"
+
+      # Bind q to exit textbox if not overwriting
+      __gs_keyboard bind 'q' 'gstb-quit' 'nooverwrite' || {
+        __gs_debugmsg "Could not bind q to exit for textbox"
+      }
+
+      return 0
     ;;
+    _close_)  ;;
     _destroy_)
       unset \
-        'GSW_TEXTBOX_LABEL["$id"]' \
-        'GSW_TEXTBOX_SCROLLBAR["$id"]'
+        'GSW_TEXTBOX_SCROLLBAR["$id"]' \
+        "GSW_TEXTBOX_CONTENT_${id}"
+      __gs_keyboard unbind 'q' 'gstb-quit'
       __gs_node destroy "$id"
     ;;
     _find-file_)
@@ -70,10 +85,31 @@ __gs_textbox() {
       REPLY="$file"
       [[ -f "$file" ]]
     ;;
-    #_render_) __gs_button_manager render "$id" ;;
-    #_subscribe-defaults_) __gs_button_manager subscribe-defaults "$id" ;;
+    _render_)
+      #TODO: view of text, scrollbar, only show scrollbar if height less than lines
+      #TODO: mouse scroll?
+      # https://stackoverflow.com/questions/16366795/how-to-calculate-the-size-of-scroll-bar-thumb/22710156#22710156
+      # Only draws background sprite if it exists
+      __gs_frame draw "$id" || return 1
+
+      # Print designated text to screen
+      local -n lines="GSW_TEXTBOX_CONTENT_${id}"
+      local idx=1 height="${GSN_HEIGHT[$id]}"
+      local x0="${GSN_X0[$id]}" y0="${GSN_Y0[$id]}"
+      for line in "${lines[@]}"; do
+        (( height > idx )) || break
+        __gs_text $x $(( y0 + idx )) "$line"
+        ((idx++))
+      done
+      return 0
+    ;;
+    #TODO: move scrollbar on directional input if it exists
+    _subscribe-defaults_)
+      __gs_event subscribe "$id" pause     "__gs_event raise gstb-close"
+      __gs_event subscribe "$id" enter     "__gs_event raise gstb-close"
+      __gs_event subscribe "$id" gstb-quit "__gs_event raise gstb-close"
+    ;;
     _setup_)
-      declare -gA GSW_TEXTBOX_LABEL=()
       declare -gA GSW_TEXTBOX_SCROLLBAR=()
     ;;
     *) __gs_node "$@" ;;

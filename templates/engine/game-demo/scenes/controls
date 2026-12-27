@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+
+## templates/engine/game-demo/scenes/controls ##
+## Example scene for controls screen
+## Used by default if __gs_GAME_controls is not defined
+##
+##TODO: doc function itself
+##
+## Author: Daniel Tucker <github.com/Vision940>
+##
+
+#TODO: Remove this when done w dev
+unset -f __gs_tictactoe_controls
+
+# Define default controls scene function if __gs_GAME_controls undefined
+if ! declare -F __gs_{{ game.cmd_name }}_controls &>/dev/null; then
+  __gs_{{ game.cmd_name }}_controls() {
+    local action=$1 scene=controls
+    __gs_required_args action || return 2
+    case _${action}_ in
+      _open_)
+        __gs_scene_manager push $scene
+        __gs_frame save-def
+        __gs_textbox init $scene -b \
+          -f "controls" \
+          -s "widgets/popup-menu/menu-box-pause" \
+          -c || return 1
+        __gs_textbox subscribe-defaults $scene || return 1
+
+        # Want to exit the scene if textbox has closed
+        __gs_event subscribe $scene gstb-close '__gs_{{ game.cmd_name }}_controls close'
+      ;;
+      _render_) __gs_textbox render $scene ;;
+      _close_)
+        __gs_textbox destroy $scene || return 1
+      ;&
+      *) __gs_scene "$@" $scene || return 1 ;;
+    esac
+  }
+fi
+

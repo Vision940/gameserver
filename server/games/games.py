@@ -161,9 +161,10 @@ def game_demo(name):
     prefix = "engine/game-demo"
     demo_files = [
         "game-demo",
+        "scenes/controls",
+        "scenes/intro",
         "scenes/pause",
-        "scenes/title",
-        "scenes/intro"
+        "scenes/title"
     ]
     game_obj = Game(name)
     script=""

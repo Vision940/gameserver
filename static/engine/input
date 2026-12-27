@@ -9,14 +9,34 @@ __gs_keyboard() {
   __gs_required_args action || return 2
   case _${action}_ in
     _bind_)
-      local key="$2" event="$3"
+      local key="$2" event="$3" nooverwrite=false
+      [[ "$4" == "nooverwrite" ]] && nooverwrite=true
       __gs_required_args key event || return 2
       __gs_required_args -nv GS_KEYBOARD_BINDS || return 1
 
       [[ -n "${GS_KEYBOARD_BINDS[$key]+_}" ]] && {
+        $nooverwrite || {
+          __gs_errormsg "Attempt to overwrite binding for ${key}: ${GS_KEYBOARD_BINDS[$key]}"
+          return 1
+        }
         __gs_debugmsg "Overwriting keyboard bind for ${key}: ${GS_KEYBOARD_BINDS[$key]} -> $event" 3
       }
       GS_KEYBOARD_BINDS["$key"]="$event"
+    ;;
+    _unbind_)
+      local key="$2" event="${3:-}"
+      __gs_required_args key || return 2
+      __gs_required_args -nv GS_KEYBOARD_BINDS || return 1
+
+      [[ -n "${GS_KEYBOARD_BINDS[$key]+_}" ]] || {
+        __gs_debugmsg "No keboard bind to unbind for ${key}"
+        return 0
+      }
+
+      # Only unbind if event matches if event specified
+      [[ -z "$event" || "${GS_KEYBOARD_BINDS[$key]}" == "$event" ]] || return 0
+
+      unset 'GS_KEYBOARD_BINDS["$key"]'
     ;;
     _init_)
       # Set up FD stream

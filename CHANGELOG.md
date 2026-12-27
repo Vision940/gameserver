@@ -6,6 +6,22 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 
 ## [Unreleased]
 
+### Added
+
+- Controls scene template called from pause menu button.
+- Unbinding keybinds is possible, optionally specifying event to unbind.
+- Textbox widget made stable and implemented, though still early. Text is printable without scrolling.
+
+### Changed
+
+- Keyboard bindings can optionally fail if overwrite would occur.
+- Popup menu is no longer entangled with scene-specific baseframe handling. The reduction in speed of drawing the menu every frame is negligible given the speed boost the new-ish builtins provide. This fits the design philosophy of the engine way better in general, anyway.
+- Convention for a scene referencing itself in a scene function simplified by specifying a scene variable at the top of the function.
+
+### Fixed
+
+- Detection of musl builtin compatibility on void linux.
+
 ## [0.1.0-alpha.2] - 2026-12-20
 
 ### Added

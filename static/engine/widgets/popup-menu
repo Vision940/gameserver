@@ -1,18 +1,13 @@
 #!/usr/bin/env bash
 
 #TODO: docs
-# Popup menu is meant to be a scene
+# Popup menu should generally be handled by a complete scene but probably doesn't have to now
 
 __gs_popup_menu() {
   local action="$1" id="$2"
   __gs_required_args action || return 2
   [[ $action != setup ]] && { __gs_required_args id || return 2; }
   case _${action}_ in
-    _destroy_)
-      # Wrap node destroy to restore default frame
-      __gs_frame restore-def
-      __gs_node "$@"
-    ;;
     _init_)
       shift 2
       __gs_node init popup_menu "$id" -s "widgets/popup-menu/menu-box-${id}" "$@" || return 2
@@ -37,12 +32,6 @@ __gs_popup_menu() {
       local y0=${GSN_Y0["$id"]}
       local w=${GSN_WIDTH["$id"]}
 
-      # Draw static sprites to default frame on load
-      __gs_frame draw "$id" || return 1
-      local labelLen="${#label}"
-      __gs_text "$(( x0 + w / 2 - labelLen / 2 ))" "$(( y0 + 1 ))" "$label"
-      __gs_frame save-def
-
       # Init button manager
       __gs_button_manager init "$id"
 
@@ -53,6 +42,8 @@ __gs_popup_menu() {
         __gs_errormsg "Could not init button manager"
         return 1
       }
+
+      GSW_POPUP_LABEL["$id"]="$label"
 
       # Change y0 for each button in menu after init
       local idx=0 y sprHeight
@@ -69,8 +60,24 @@ __gs_popup_menu() {
         ((idx++))
       done <<<"${GSW_BTNMAN["$id"]// /$'\n'}"
     ;;
-    _render_) __gs_button_manager render "$id" ;;
+    _destroy_)
+      unset 'GSW_POPUP_LABEL["$id"]'
+      __gs_node destroy "$id"
+    ;;
+    _render_)
+      __gs_frame draw "$id" || return 1
+
+      local label="${GSW_POPUP_LABEL["$id"]}"
+      local x0=${GSN_X0["$id"]} y0=${GSN_Y0["$id"]} w=${GSN_WIDTH["$id"]}
+      local labelLen="${#label}"
+      __gs_text "$(( x0 + w / 2 - labelLen / 2 ))" "$(( y0 + 1 ))" "$label"
+
+      __gs_button_manager render "$id"
+    ;;
     _subscribe-defaults_) __gs_button_manager subscribe-defaults "$id" ;;
+    _setup_)
+      declare -gA GSW_POPUP_LABEL=()
+    ;;
     *) __gs_node "$@" ;;
   esac
 }

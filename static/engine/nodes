@@ -10,7 +10,7 @@
 
 
 #TODO: Make better to add a widget - maybe distinguish widgets from game elements (player, etc)
-GS_WIDGET_TYPES=(button popup-menu)
+GS_WIDGET_TYPES=(button popup-menu textbox)
 
 #TODO: does test-collision go in node manager?
 #TODO: collision should take into account visibility
