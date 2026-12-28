@@ -17,6 +17,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 - Keyboard bindings can optionally fail if overwrite would occur.
 - Popup menu is no longer entangled with scene-specific baseframe handling. The reduction in speed of drawing the menu every frame is negligible given the speed boost the new-ish builtins provide. This fits the design philosophy of the engine way better in general, anyway.
 - Convention for a scene referencing itself in a scene function simplified by specifying a scene variable at the top of the function.
+- Dependency on sort removed in builtin loading to avoid sort implementation compatibility issues.
 
 ### Fixed
 

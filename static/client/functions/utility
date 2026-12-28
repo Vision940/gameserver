@@ -19,7 +19,10 @@
 ##   __gs_trap_check SIGNAL
 ##     function to check if SIGNAL is a trap in the current env
 ##     returns non-zero if SIGNAL is trapped
-##   __gs_bash_vercheck VERSION="MAJOR.MINOR"
+##   __gs_version_ge VER-A VER-B
+##     compares semantic version-style strings and returns 0 if VER-A >= VER-B
+##     supports MAJOR.MINOR[.PATCH] formats
+##   __gs_bash_ver_check VERSION="MAJOR.MINOR"
 ##     function to check if current bash version is >= VERSION
 ##     returns 0 if >= VERSION
 ##     this is here as a preliminary check to avoid weird term states
@@ -94,20 +97,40 @@ __gs_trap_check() {
   return 0
 }
 
+__gs_version_ge() {
+  (( $# == 2 )) || return 2
+
+  local pattern='^([0-9]+)\.([0-9]+)(\.([0-9]+))?$'
+
+  [[ "$1" =~ $pattern ]] || return 2
+  local majorA=${BASH_REMATCH[1]}
+  local minorA=${BASH_REMATCH[2]}
+  local patchA=${BASH_REMATCH[4]:-0}
+
+  [[ "$2" =~ $pattern ]] || return 2
+  local majorB=${BASH_REMATCH[1]}
+  local minorB=${BASH_REMATCH[2]}
+  local patchB=${BASH_REMATCH[4]:-0}
+
+  __gs_debugmsg "Checking $majorA.$minorA.$patchA >= $majorB.$minorB.$patchB" 4
+
+  # Return 0 if versionA is >= versionB
+  (( 10#$majorA >  10#$majorB ||
+    (10#$majorA == 10#$majorB && (10#$minorA >  10#$minorB ||
+    (10#$minorA == 10#$minorB &&  10#$patchA >= 10#$patchB)))
+  ))
+}
+
 __gs_bash_ver_check() {
   local version="$1"
-  __gs_required_args version
+  __gs_required_args version || return 2
 
-  [[ "$version" =~ ^[0-9]"."[0-9]$ ]] || {
+  [[ "$version" =~ ^[0-9]+"."[0-9]+$ ]] || {
     __gs_errormsg "Unexpected version string format passed to $FUNCNAME"
     return 2
   }
 
-  local major=${version%\.*}
-  local minor=${version#*\.}
-
-  # Return 0 if >= version passed in
-  (( BASH_VERSINFO[0] > $major || (BASH_VERSINFO[0] == $major && BASH_VERSINFO[1] >= $minor) ))
+  __gs_version_ge "${BASH_VERSINFO[0]}.${BASH_VERSINFO[1]}.${BASH_VERSINFO[2]}" "$version"
 }
 
 __gs_unset_vars_from_prefixes() {
