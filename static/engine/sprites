@@ -228,7 +228,7 @@ __gs_sprite_parser() {
       fi
 
       REPLY="${prefix}${glyph}${suffix}"
-      if [[ -n "$prefix" && -z "$suffix" && -n "$row" ]]; then
+      if [[ -n "$prefix" && -z "$suffix" && -n "$row" && "$row" != "$esc["* ]]; then
         row="${prefix}${row}"
       fi
       printf -v "$__varname" '%s' "$row"

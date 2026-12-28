@@ -5,7 +5,7 @@
 # nodes are elements put on screen in game with behavior and interactions
 #   and sprites
 # sprites are the graphic representation of a node on screen during a game
-# sprites have raw frames that are managed in the sprite engine based on 
+# sprites have raw frames that are managed in the sprite engine based on
 #   predefined behavior for rendering that sprite per frame
 
 
@@ -35,7 +35,7 @@ __gs_node_manager() {
       local fxn
       local widget_fxns=("${GS_WIDGET_TYPES[@]/#/__gs_}")
       for fxn in ${widget_fxns[@]//-/_}; do
-        __gs_debugmsg "Calling $fxn"
+        __gs_debugmsg "Node manager setting up widget with \`$fxn setup\`" 2
         $fxn setup || {
           __gs_errormsg "Could not run node setup on $fxn"
           return 1

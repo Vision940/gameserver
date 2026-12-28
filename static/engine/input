@@ -151,9 +151,10 @@ __gs_keyboard() {
         fi
       fi
 
+      # This can print between frame draws, hence its own handling
       if [[ -n "$key" ]] && (( GS_DEBUGLEVEL >= 10 )); then
         tput cup $LINES 0
-        printf '%q' "$key"
+        printf '\033[1;48;2;0;0;0;38;2;255;255;255m%q\033[0m' "$key"
       fi
 
       # Return fine if no key read

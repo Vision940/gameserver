@@ -31,14 +31,18 @@ __gs_cache() {
 
   case _${action}_ in
     _init_)
-      local ttyOut="$(tty)"
+      local ttyOut
+      ttyOut="$(tty)" || {
+        __gs_errormsg "Could not determine current terminal"
+        return 1
+      }
       export GS_CACHE="/tmp/gameserver.${ttyOut//\//.}.$$.$GS_USER"
       [[ -d "$GS_CACHE" ]] && {
         __gs_errormsg "$GS_CACHE is somehow already a directory - please remove it to continue"
         unset GS_CACHE
         return 1
       }
-      command mkdir -p $GS_CACHE
+      command mkdir -p "$GS_CACHE"
     ;;
     _deinit_)
       __gs_required_args -nd GS_CACHE || return 1
@@ -104,9 +108,16 @@ __gs_cache_log() {
     _init_)
       __gs_required_args -n GS_CACHE || return 1
       if [[ -d "$GS_CACHE" ]]; then
-        export GS_CACHE_LOG="$(mktemp -p $GS_CACHE cachelog.$$.XXX)"
-        command touch "$GS_CACHE_LOG" 2>/dev/null
-        exec 2>> "$GS_CACHE_LOG"
+        GS_CACHE_LOG=$(command mktemp "$GS_CACHE/cachelog.$$.XXXXXX") || {
+          __gs_errormsg "Could not create cache log"
+          unset GS_CACHE_LOG
+          return 1
+        }
+        export GS_CACHE_LOG
+        exec 2>> "$GS_CACHE_LOG" || {
+          __gs_errormsg "Could not re-route stderr to cache log"
+          return 1
+        }
       else
         __gs_errormsg "Could not init cache log - GS_CACHE is not a valid directory"
         return 1

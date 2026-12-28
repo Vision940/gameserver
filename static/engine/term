@@ -44,7 +44,10 @@ __gs_term() {
       shift
 
       # Make sure cache inited
-      __gs_required_args -n GS_CACHE || return 1
+      __gs_required_args -n GS_CACHE || {
+        __gs_errormsg "Cache did not initialize" fatal
+        return 1
+      }
 
       # Warn if not called from template
       [[ ${FUNCNAME[1]} =~ __gs_.*_term || "$2" == "noparent" ]] || {
@@ -53,7 +56,7 @@ __gs_term() {
       }
 
       # Ensure running interactively
-      [[ ! -t 1 ]] && {
+      [[ -t 1 ]] || {
         __gs_errormsg "stdout is not to a terminal!" fatal
         __gs_cache deinit
         return 1
@@ -72,13 +75,27 @@ __gs_term() {
         return 1
       }
 
-      tput smcup
-      tput civis
+      # Init cache log here to catch alt screen errors
+      __gs_cache_log init || return 1
 
-      export GS_OLD_STTY=$(stty -g)
-      stty -echo -icanon -isig -ixon -ixoff min 0 time 1
+      tput smcup || {
+        __gs_errormsg "Could not enter alt screen" fatal
+        return 1
+      }
+      tput civis || {
+        __gs_errormsg "Could not make cursor invisible" fatal
+        return 1
+      }
 
-      __gs_cache_log init
+      GS_OLD_STTY=$(stty -g) || {
+        __gs_errormsg "Could not save state of terminal" fatal
+        return 1
+      }
+      export GS_OLD_STTY
+      stty -echo -icanon -isig -ixon -ixoff min 0 time 1 || {
+        __gs_errormsg "Could not set state of game terminal" fatal
+        return 1
+      }
     ;;
     _deinit_)
       local parent="$2"
