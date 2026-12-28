@@ -3,6 +3,18 @@
 #TODO: docs
 
 __gs_render() {
+  # Get current time
+  __gs_now_us || return 1
+  GSP_NOW_US=$REPLY
+  local elapsed=$(( GSP_NOW_US - GSP_LAST_RENDER_US ))
+
+  # Update fps
+  (( GSP_NOW_US >= GSP_FPS_NEXT_US )) && __gs_perf update-fps "$GSP_NOW_US"
+
+  # Check time against last render time
+  (( elapsed >= GSP_RENDER_INTERVAL_US )) || return 0
+
+  # Get game
   local game="$1"
   __gs_required_args game || return 2
 
@@ -13,6 +25,12 @@ __gs_render() {
   # This way, if something needs a redraw next frame, it can set these to true
   GS_PENDING_ANIMS=false
   GS_FRAME_DIRTY=false
+
+  # We are now, officially, rendering
+  # Adding elapsed intervals prevents drift
+  local interval=$GSP_RENDER_INTERVAL_US
+  (( interval == 0 )) && interval=1
+  (( GSP_LAST_RENDER_US += (elapsed / interval) * interval ))
 
   # Reset frame buffer & set base frame
   __gs_frame reset || return 1

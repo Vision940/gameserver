@@ -123,6 +123,10 @@ __gs_frame() {
       GS_FRAME_DIRTY=true
     ;;
     _print_)
+      # Render fps on top of frame
+      __gs_perf show-fps
+
+      # Draw frame
       tput home
       if [[ "${GSB_LOADED[printa]:-false}" == "true" ]]; then
         builtin printa GS_FRAME_CELLS || return 1
@@ -130,6 +134,10 @@ __gs_frame() {
         local IFS='' LC_ALL=C
         printf '%s' "${GS_FRAME_CELLS[*]}"
       fi
+
+      # Count frame towards fps tracking
+      __gs_perf count-frame
+      return 0
     ;;
     _reset_) declare -ga GS_FRAME_CELLS=() ;;
     _restore-def_)

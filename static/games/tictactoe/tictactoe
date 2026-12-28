@@ -10,22 +10,17 @@ __gs_tictactoe_main() {
   # Start game
   __gs_tictactoe_intro open || return 1
 
-  # Init time vars
-  local last_render_ms=0
-  local now_ms
-
   # Run until exit raised
   until $GS_EXIT; do
     # Read input
     __gs_keyboard read || return 1
 
-    # Render game every interval
-    now_ms=$(date +%s%3N)
-    if (( now_ms - last_render_ms >= 33 )); then
-      __gs_render tictactoe || return 1
-      last_render_ms=$now_ms
-    fi
+    # Render game
+    __gs_render tictactoe || return 1
   done
+
+  # Print fps at end of run
+  __gs_perf print-avg-fps || return 1
 
   # Game exited cleanly
   __gs_debugmsg "Exited using GS_EXIT"

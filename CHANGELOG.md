@@ -11,6 +11,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 - Controls scene template called from pause menu button.
 - Unbinding keybinds is possible, optionally specifying event to unbind.
 - Textbox widget made stable and implemented, though still early. Text is printable without scrolling.
+- Performance tracking, including timer support and fps / average fps implementations.
 
 ### Changed
 
@@ -18,10 +19,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 - Popup menu is no longer entangled with scene-specific baseframe handling. The reduction in speed of drawing the menu every frame is negligible given the speed boost the new-ish builtins provide. This fits the design philosophy of the engine way better in general, anyway.
 - Convention for a scene referencing itself in a scene function simplified by specifying a scene variable at the top of the function.
 - Dependency on sort removed in builtin loading to avoid sort implementation compatibility issues.
+- Render intervals to no longer be controlled by main game loop.
 
 ### Fixed
 
 - Detection of musl builtin compatibility on void linux.
+- Compatibility with busybox command implementations.
 
 ## [0.1.0-alpha.2] - 2026-12-20
 

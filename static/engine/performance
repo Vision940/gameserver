@@ -1,0 +1,186 @@
+#!/usr/bin/env bash
+
+#TODO: docs
+##   __gs_now_us
+##     set REPLY to an operatable measure of microseconds in a way supported
+##       by the current client env
+##     essentially a back-compat method of checking EPOCHREALTIME, although
+##       returned value is not necessarily the current epoch time
+##     the goal of "now" is to get a timestamp that can be compared to future
+##       values of "now" and operated on appropriately
+#TODO: doc options (GSO_) currently GSO_MAX_FPS is only one
+#      options could be used internally by games or maybe exposed to players
+
+__gs_uptime_us() {
+  # Linux-specific time fallback for bash 4.4 clients
+  # Avoids external date utility, but also reduces timing resolution
+  local uptime trash
+  IFS=' ' read -r uptime trash < /proc/uptime || return 1
+  [[ $uptime =~ ^[0-9]+\.[0-9]{2}$ ]] || return 1
+  REPLY=$(( 10#${uptime/.} * 10000 ))
+}
+
+__gs_now_us() {
+  local timestamp
+
+  # Determine clock source on first call
+  if [[ -z "$GSP_CLOCK" ]]; then
+    local leave=false
+    if (( BASH_VERSINFO[0] >= 5 )); then
+      # Use EPOCHREALTIME
+      # This is ideal and most clients should land here
+      GSP_CLOCK=epoch
+    elif __gs_uptime_us; then
+      # Use /proc/uptime to get 10ms resolution at least
+      # This is prioritized over date to avoid external utility overhead
+      GSP_CLOCK=uptime
+      leave=true
+    elif timestamp="$(date +%s.%6N 2>/dev/null)" && [[ $timestamp =~ ^[0-9]+\.[0-9]{6}$ ]]; then
+      # We are not on linux, uptime failed
+      # Use GNU date (or other date that supports %6N)
+      GSP_CLOCK=date
+      REPLY=${timestamp/.}
+      leave=true
+    elif timestamp="$(date +%s 2>/dev/null)" && [[ "$timestamp" =~ ^[0-9]+$ ]]; then
+      # This should hopefully not be reached often
+      # Uncapped fps usually ends up with ~30 anyway, though
+      __gs_warnmsg "Clock falling back to seconds (uncapped fps)"
+      __gs_warnmsg "Running with bash 5.0+, on linux, or with \`date\` that supports %6N is recommended"
+      GSP_CLOCK=seconds
+      GSP_RENDER_INTERVAL_US=0
+    else
+      __gs_errormsg "No valid clock style found. Is \`date\` installed?" fatal
+      return 1
+    fi
+
+    __gs_debugmsg "Using $GSP_CLOCK style clock"
+
+    # Our work here could be done
+    $leave && return 0
+  fi
+
+  case _${GSP_CLOCK}_ in
+    _epoch_) REPLY=${EPOCHREALTIME/.} ;;
+    _uptime_) __gs_uptime_us || return 1 ;;
+    _date_)
+      timestamp="$(date +%s.%6N)" || return 1
+      [[ "$timestamp" =~ ^[0-9]+\.[0-9]{6}$ ]] || return 1
+      REPLY=${timestamp/.}
+    ;;
+    _seconds_)
+      timestamp="$(date +%s)" || return 1
+      [[ "$timestamp" =~ ^[0-9]+$ ]] || return 1
+      REPLY="${timestamp}000000"
+    ;;
+    *) return 1 ;;
+  esac
+
+  return 0
+}
+
+__gs_perf() {
+  local action="$1"
+  __gs_required_args action || return 2
+  case _${action}_ in
+    _cleanup_) __gs_unset_vars_from_prefixes GSP_ ;;
+    _count-frame_)
+      __gs_now_us
+      __gs_perf update-fps "$REPLY"
+      ((GSP_FPS_COUNT++))
+      return 0
+    ;;
+    _print-avg-fps_)
+      local logger=__gs_debugmsg
+      $GSP_SHOW_FPS && logger=__gs_infomsg
+      local avg
+      __gs_calc -d 2 -r avg "$GSP_FPS_TOT_COUNT/$GSP_FPS_TOT_SEC"
+      $logger "Average FPS: $avg"
+      return 0
+    ;;
+    _set-max-fps_)
+      GSP_MAX_FPS=${2:-30}
+      [[ "$GSP_CLOCK" != "seconds" ]] && GSP_RENDER_INTERVAL_US=$(( 1000000 / GSP_MAX_FPS ))
+    ;;
+    _setup_)
+      # Auto-show fps if debug on and option unspecified
+      (( GS_DEBUGLEVEL >= 1 )) && GSO_SHOW_FPS="${GSO_SHOW_FPS:-true}"
+
+      # Are we displaying fps?
+      GSP_SHOW_FPS=false
+      [[ "${GSO_SHOW_FPS:-false}" == "true" ]] && GSP_SHOW_FPS=true
+
+      # Set up initial max fps and interval
+      $FUNCNAME set-max-fps # implicit 30
+
+      # Get current time
+      __gs_now_us
+      GSP_NOW_US=$REPLY
+      GSP_LAST_RENDER_US=$GSP_NOW_US
+      GSP_FPS_NEXT_US=$(( GSP_NOW_US + 1000000 ))
+
+      # Set up rolling fps tracking
+      declare -ga GSP_FPS_TRACKER=(0 0 0 0 0 0 0 0 0 0)
+      GSP_FPS_PTR=-1
+      GSP_FPS_COUNT=0
+      GSP_FPS_SUM=0
+      GSP_FPS=0.0
+
+      # Set up total fps avg counts
+      GSP_FPS_TOT_COUNT=0
+      GSP_FPS_TOT_SEC=0
+    ;;
+    _show-fps_)
+      $GSP_SHOW_FPS || return 0
+      __gs_text 0 0 "$GSP_FPS frames/sec"
+      return 0
+    ;;
+    _start-timer_)
+      __gs_unset_vars_from_prefixes GSP_TIMER_
+      __gs_now_us || return 1
+      GSP_TIMER_START=$REPLY
+    ;;
+    _stop-timer_)
+      __gs_required_args -n GSP_TIMER_START || return 2
+      [[ -z "$GS_TIMER_STOP" && -z "$GS_TIMER_LEN" ]] || return 2
+      __gs_now_us || return 1
+      GSP_TIMER_STOP=$REPLY
+      GSP_TIMER_LEN=$(( GSP_TIMER_STOP - GSP_TIMER_START ))
+    ;;
+    _update-fps_)
+      local now_us="$2"
+
+      # Not yet time to update
+      (( now_us >= GSP_FPS_NEXT_US )) || return 0
+
+      local elapsed=$(( (now_us - GSP_FPS_NEXT_US) / 1000000 + 1 ))
+
+      if (( elapsed > 10 )); then
+        # 10 second delay between frames, reset tracking
+        GSP_FPS_TRACKER=(0 0 0 0 0 0 0 0 0 0)
+        GSP_FPS_PTR=$(( (GSP_FPS_PTR + elapsed) % 10 ))
+        GSP_FPS_COUNT=0
+        GSP_FPS_SUM=0
+        (( GSP_FPS_TOT_SEC += 10 ))
+      else
+        local i
+        for (( i=0; i<elapsed; i++ )); do
+          GSP_FPS_PTR=$(( (GSP_FPS_PTR + 1) % 10 ))
+
+          # Calculate sum without adding every array element every time
+          GSP_FPS_SUM=$(( GSP_FPS_SUM - GSP_FPS_TRACKER[GSP_FPS_PTR] + GSP_FPS_COUNT ))
+          GSP_FPS_TRACKER[GSP_FPS_PTR]=$GSP_FPS_COUNT
+          (( GSP_FPS_TOT_COUNT += GSP_FPS_COUNT ))
+          (( GSP_FPS_TOT_SEC += 1 ))
+          GSP_FPS_COUNT=0
+        done
+      fi
+
+      (( GSP_FPS_NEXT_US += elapsed * 1000000 ))
+
+      # Not using __gs_calc to prioritize speed
+      printf -v GSP_FPS '%d.%d' "$(( GSP_FPS_SUM / 10 ))" "$(( GSP_FPS_SUM % 10 ))"
+      return 0
+    ;;
+  esac
+}
+

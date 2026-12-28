@@ -64,6 +64,10 @@ source-gs || {
 
 The above function could also be defined without being run to make game server initialization as simple as running `source-gs` in a terminal session.
 
+## Engine Performance
+
+If the engine is performing poorly, try making your terminal smaller or using a different terminal emulator. Modern terminal emulators should have no trouble running the engine at 30 frames per second when the optional bash loadable builtins are enabled. Run a game with `-v` to see the FPS display in the top left and to see debug about if the loadable builtins are successfully loading in your environment.
+
 ## FAQ
 
 ### Why Bash?

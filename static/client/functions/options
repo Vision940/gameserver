@@ -1,0 +1,5 @@
+#TODO - client options module
+
+# Theoretical functions to control engine options like GSO_SHOW_FPS
+# Would link into a `game options` command that allows manipulation of option variables
+

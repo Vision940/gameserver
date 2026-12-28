@@ -44,6 +44,7 @@ __gs_{{ game.cmd_name }}_common() {
 
   case _${action}_ in
     _init_)
+      __gs_perf start-timer || return 1
       # Get game name and exit tracker into environment
       GS_GAME={{ game.cmd_name }}
       GS_EXIT=false
@@ -72,6 +73,13 @@ __gs_{{ game.cmd_name }}_common() {
       __gs_node_manager setup || return 1
       # Set up frame env
       __gs_frame setup || return 1
+      # Set up performance tracking env
+      __gs_perf setup || return 1
+
+      local length
+      __gs_perf stop-timer || return 1
+      __gs_calc -d 2 -r length "$GSP_TIMER_LEN/1000000" || return 1
+      __gs_debugmsg "Startup took ${length}s" || return 1
     ;;
     _deinit_)
       # Remove game name and exit tracker from env
@@ -90,6 +98,8 @@ __gs_{{ game.cmd_name }}_common() {
       __gs_node_manager cleanup
       # Clean up frame env
       __gs_frame cleanup
+      # Clean up performance tracking env
+      __gs_perf cleanup
       #TODO: Unset game-specific funcs from prefixes
       # Untrap keyboard ^C trap as final action
       __gs_keyboard deinit-trap
