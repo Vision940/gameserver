@@ -31,14 +31,19 @@ Parentheses, unary negation, and implicit multiplication are also supported.
 .PP
 By default, the result is printed. Use
 .B \-r
-to assign the result to a shell variable instead.
+to assign the result to a variable instead.
+.PP
+.B calc
+is a best-effort attempt at supporting simple floating point arithmetic in bash.
+High accuracy and quick processing is better suited to a tool such as
+.B bc.
 .SH OPTIONS
 .TP
 .B \-i
 Truncate the final result to an integer.
 .TP
 .BI \-r " RETVAR"
-Store the result in the shell variable
+Store the result to variable
 .I RETVAR
 instead of printing it.
 .TP
