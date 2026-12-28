@@ -12,13 +12,17 @@ if ! declare -F __gs_{{ game.cmd_name }}_intro &>/dev/null; then
     case _${action}_ in
       _open_)
         __gs_scene_manager push $scene || return 1
+        __gs_perf set-max-fps 15
         __gs_node init anim engine-intro -x 'c-1' -y c -s "animations/engine-intro-{{ game.intro_version }}/engine-intro" || return 1
       ;;
       _render_)
         __gs_node render engine-intro
-        $GS_PENDING_ANIMS || __gs_scene_manager move-to __gs_{{ game.cmd_name }}_title || return 1
+        $GS_PENDING_ANIMS || __gs_scene_manager move-to __gs_{{ game.cmd_name }}_title .3 || return 1
       ;;
-      _close_) __gs_node destroy engine-intro || return 1 ;&
+      _close_)
+        __gs_node destroy engine-intro || return 1
+        __gs_perf set-max-fps # implicit 30
+      ;&
       *) __gs_scene "$@" $scene || return 1 ;;
     esac
   }

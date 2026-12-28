@@ -11,6 +11,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 - Controls scene template called from pause menu button.
 - Unbinding keybinds is possible, optionally specifying event to unbind.
 - Textbox widget made stable and implemented, though still early. Text is printable without scrolling.
+- Four separate methods of tracking time across game runtimes.
 - Performance tracking, including timer support and fps / average fps implementations.
 
 ### Changed
@@ -20,6 +21,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 - Convention for a scene referencing itself in a scene function simplified by specifying a scene variable at the top of the function.
 - Dependency on sort removed in builtin loading to avoid sort implementation compatibility issues.
 - Render intervals to no longer be controlled by main game loop.
+- Demo intro scene to control frame timing.
 
 ### Fixed
 

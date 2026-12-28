@@ -69,12 +69,14 @@ __gs_scene_manager() {
     ;;
     _move-to_)
       local sceneFxn="$2"
+      local delay="${3:-0}"
       __gs_required_args sceneFxn || return 2
       local callingFxn="${FUNCNAME[1]}" || return 1
       local scene="${GS_SCENE_STACK[-1]}" || return 1
 
       __gs_frame baseframe || return 1
       __gs_frame print || return 1
+      command sleep $delay 2>/dev/null
       $callingFxn close || return 1
       $sceneFxn open || return 1
     ;;
