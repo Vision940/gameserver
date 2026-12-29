@@ -20,7 +20,7 @@
 ##       deinit GS_NAME - erase $GS_NAME FIFO named pipe from GS_CACHE
 ##   __gs_fd (open FDVAR MODE PATH|close FD|is-open FD [MODE=rw])
 ##     function to redirect logs/stderr while in the alt screen
-##     MODE is one of (r|w|rw)
+##     MODE is one of (r|w|rw|dup) where dup creates a duplicate
 ##     actions:
 ##       open FDVAR MODE PATH - open FD on PATH with MODE and save FD to FDVAR
 ##       close FD: closes FD
@@ -74,17 +74,29 @@ __gs_fd() {
 
       __gs_required_args fdvar mode path || return 2
 
-      [[ ! " r w rw " =~ " $mode " ]] && {
-        __gs_errormsg "Game FD mode must be one of: \"r w rw\""
+      [[ ! " r w rw dup " =~ " $mode " ]] && {
+        __gs_errormsg "Game FD mode must be one of: \"r w rw dup\""
         return 2
       }
+
+      if [[ "$mode" == dup ]]; then
+        __gs_fd is-open "$path" || {
+          __gs_errormsg "FD to duplicate is not open"
+          return 1
+        }
+        [[ "$path" =~ ^[0-9]+$ ]] || {
+          __gs_errormsg "FD to duplicate must be numeric"
+          return 2
+        }
+      fi
 
       # Prefer dynamic FD allocation (bash 4.1+)
       if __gs_bash_ver_check 4.1; then
         case "$mode" in
-          r)  exec {fd}<"$path"  || return 1 ;;
-          w)  exec {fd}>"$path"  || return 1 ;;
-          rw) exec {fd}<>"$path" || return 1 ;;
+          r)   exec {fd}<"$path"  || return 1 ;;
+          w)   exec {fd}>"$path"  || return 1 ;;
+          rw)  exec {fd}<>"$path" || return 1 ;;
+          dup) exec {fd}>&"$path" || return 1 ;;
         esac
         export $fdvar="$fd"
         return 0
@@ -94,9 +106,10 @@ __gs_fd() {
       for fd in {3..9}; do
         if ! __gs_fd is-open $fd; then
           case "$mode" in
-            r)  eval "exec ${fd}<\"\$path\""  || return 1 ;;
-            w)  eval "exec ${fd}>\"\$path\""  || return 1 ;;
-            rw) eval "exec ${fd}<>\"\$path\"" || return 1 ;;
+            r)   eval "exec ${fd}<\"\$path\""  || return 1 ;;
+            w)   eval "exec ${fd}>\"\$path\""  || return 1 ;;
+            rw)  eval "exec ${fd}<>\"\$path\"" || return 1 ;;
+            dup) eval "exec ${fd}>&\"\$path\"" || return 1 ;;
           esac
           export $fdvar="$fd"
           return 0
@@ -119,23 +132,12 @@ __gs_fd() {
     ;;
     _is-open_)
       local fd="$2"
-      local mode="${3:-rw}"   # any, r, w, rw
+      [[ "$fd" =~ ^(0|[1-9][0-9]*)$ ]] || return 2
 
-      __gs_required_args fd 2>/dev/null || return 2
-
-      case "$mode" in
-        r)
-          : <&"$fd" 2>/dev/null
-          return $?
-        ;;
-        w)
-          : >&"$fd" 2>/dev/null
-          return $?
-        ;;
-        rw)
-          : <&"$fd" 2>/dev/null && : >&"$fd" 2>/dev/null
-          return $?
-        ;;
+      case "$fd" in
+        1) ( : 0>&1 ) 2>/dev/null ;;
+        2) : >&2 ;;
+        *) ( : >&"$fd" ) 2>/dev/null ;;
       esac
     ;;
   esac

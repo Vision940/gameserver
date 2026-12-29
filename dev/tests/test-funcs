@@ -65,3 +65,23 @@ _assert_fail() {
   fi
 }
 
+_assert_no_subshell() {
+  local expected="$1" description="$2"
+  shift 2
+
+  local status
+  "$@"
+  status=$?
+
+  ((total++))
+  if (( status == expected )); then
+    ((pass++))
+    printf 'ok   %s\n' "$description"
+    return 0
+  fi
+
+  ((fail++))
+  printf 'FAIL %s (status=%s, expected=%s)\n' "$description" "$status" "$expected"
+  return 1
+}
+

@@ -114,7 +114,12 @@ __gs_cache_log() {
           return 1
         }
         export GS_CACHE_LOG
+
+        # Preserve existing stderr FD (not necessarily a terminal)
+        __gs_fd open GS_CACHE_STDERR_FD dup 2 || return 1
         exec 2>> "$GS_CACHE_LOG" || {
+          __gs_fd close "$GS_CACHE_STDERR_FD"
+          unset GS_CACHE_STDERR_FD
           __gs_errormsg "Could not re-route stderr to cache log"
           return 1
         }
@@ -130,8 +135,13 @@ __gs_cache_log() {
         command cat "$GS_CACHE_LOG"
         command rm -f "$GS_CACHE_LOG" 2>/dev/null
       fi
-      #TODO: no guarantee stderr was to the terminal before runtime
-      exec 2<> $(tty)
+
+      if __gs_fd is-open "$GS_CACHE_STDERR_FD"; then
+        # Restore original stderr (or fall back to tty)
+        exec 2>&"$GS_CACHE_STDERR_FD" || exec 2>/dev/tty
+        __gs_fd close "$GS_CACHE_STDERR_FD"
+        unset GS_CACHE_STDERR_FD
+      fi
       unset GS_CACHE_LOG GS_DEBUGFILE
     ;;
   esac
