@@ -49,10 +49,14 @@ __gs_{{ game.cmd_name }}_common() {
       GS_GAME={{ game.cmd_name }}
       GS_EXIT=false
       # Cache init is first because sprites and term need it
-      __gs_cache init {{ game.cmd_name }} || return 1
+      __gs_cache init {{ game.cmd_name }} || {
+        __gs_perf cleanup
+        return 1
+      }
       # Load sprites to cache dir for game
       __gs_cache load-assets {{ game.cmd_name }} || {
         __gs_cache deinit
+        __gs_perf cleanup
         return 1
       }
       # Init term for game

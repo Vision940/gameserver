@@ -86,7 +86,7 @@ __gs_frame() {
       if [[ "${GSB_LOADED[blit]:-false}" == "true" ]]; then
         builtin blit GS_FRAME_CELLS GSS_CELL GSS_COLS \
           "$sprId" "$x0" "$y0" "$width" "$rows" "$COLUMNS" \
-          "$GS_X_START" "$GS_X_END" "$GS_Y_START" "$GS_Y_END"
+          "$GS_X_START" "$GS_X_END" "$GS_Y_START" "$GS_Y_END" || return 1
       else
         # Don't even start with sprites out of bounds
         (( x0 >= GS_X_END ||

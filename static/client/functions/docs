@@ -83,7 +83,9 @@ __gs_longopts() {
           __gs_errormsg "Need --savelog as first longopt"
           return 0
         }
-        GS_DEBUGFILE="./GS-$caller-$EPOCHSECONDS"
+        local timestamp
+        printf -v timestamp '%(%s)T' -1
+        GS_DEBUGFILE="./GS-$caller-$timestamp"
         __gs_warnmsg "Saving Vision Engine debug output to $GS_DEBUGFILE"
         return 2
       ;;

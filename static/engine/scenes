@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 
 #TODO: docs
-#Expain how calling gs_scene can save duplicate code
+#Explain how calling gs_scene can save duplicate code
 # Scenes are meant to be layered, but sometimes a "base scene" will need to call another "base scene"
 # for example, intro->title or title->local game
 # In this case, move-to is useful. It prints a blank "loading" style frame to communicate a more substantial change in game state than just pushing a new scene
@@ -69,14 +69,14 @@ __gs_scene_manager() {
     ;;
     _move-to_)
       local sceneFxn="$2"
-      local delay="${3:-0}"
+      local delay="${3:-}"
       __gs_required_args sceneFxn || return 2
       local callingFxn="${FUNCNAME[1]}" || return 1
       local scene="${GS_SCENE_STACK[-1]}" || return 1
 
       __gs_frame baseframe || return 1
       __gs_frame print || return 1
-      command sleep $delay 2>/dev/null
+      [[ -n "$delay" ]] && command sleep $delay 2>/dev/null
       $callingFxn close || return 1
       $sceneFxn open || return 1
     ;;

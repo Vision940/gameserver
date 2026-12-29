@@ -26,7 +26,7 @@
 ##     function to check if current bash version is >= VERSION
 ##     returns 0 if >= VERSION
 ##     this is here as a preliminary check to avoid weird term states
-##     still expect to catch misisng newer bash features with ||
+##     still expect to catch missing newer bash features with ||
 ##   __gs_unset_vars_from_prefixes PREFIX [PREFIX ...]
 ##     find all vars in env starting with each PREFIX and unset them all
 ##     useful to clean up env after function runs
