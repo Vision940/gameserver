@@ -29,6 +29,7 @@ class Game:
 
         # Capability options
         self.mouse = cfg.get("mouse", False)
+        self.focus_events = cfg.get("focus_events", True)
 
         # Size config options
         size = cfg.get("size", {})

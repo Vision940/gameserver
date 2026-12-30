@@ -13,6 +13,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 - Textbox widget made stable and implemented, though still early. Text is printable without scrolling.
 - Four separate methods of tracking time across game runtimes.
 - Performance tracking, including timer support and fps / average fps implementations.
+- Games will now automatically pause when focus is lost by default.
+- Games can change pointer type and terminal title during runtime (where supported).
 
 ### Changed
 
@@ -22,6 +24,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 - Dependency on sort removed in builtin loading to avoid sort implementation compatibility issues.
 - Render intervals to no longer be controlled by main game loop.
 - Demo intro scene to control frame timing.
+- Mouse SGR sequence support is now much more in depth.
 - Frame draws send as "synchronized updates" with bsu/esu. This removes a lot of tearing that was present but taken for granted before.
 
 ### Fixed
@@ -29,6 +32,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 - Detection of musl builtin compatibility on void linux.
 - Compatibility with busybox command implementations.
 - Event recursion actually works now. Any event was evaluating as active in the past... whoops.
+- Esc input during mouse input sequences will no longer break anything or act weird. This is due to a whole-engine rewrite of the keyboard input module that got way too technical... in a good way. Previously unsupported keys / sequences should be safer now, or even supported now.
 
 ## [0.1.0-alpha.2] - 2026-12-20
 

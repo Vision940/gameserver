@@ -9,22 +9,38 @@
 ##     function to handle init/deinit of term into alt screen for games
 ##     typically called from __gs_GAME_term template in templates/engine/game-utils
 ##     actions:
-##       init -t EXIT [noparent] - init term into alt screen
-##                                 -t arg is required as protective measure
-##                                 EXIT is function to trap to WINCH to exit if resized
-##                                 noparent is required if calling from non-template parent
-##                                 sets LINES and COLUMNS env vars for game function
+##       init -t [noparent] - init term into alt screen
+##                            -t arg is required as protective measure
+##                            noparent is required if calling from non-template parent
+##                            sets LINES and COLUMNS env vars for game function
 ##       deinit PARENT - clean up / exit alt screen
 ##                       PARENT arg is the desired calling function
-##                       PARENT is a gaurd against bad deinits when trapped to RETURN
+##                       PARENT is a guard against bad deinits when trapped to RETURN
 ##                       clears WINCH trap and unsets all env vars with names
 ##                         matching ^GS_[XY]_
-##   __gs_winch_handler EXIT - deinit term and run EXIT fxn on winch signal
-##                             trapped to WINCH at term init runtime
+##       title TITLE - set terminal title to TITLE
+##                     restores on game exit, TITLE saved to GS_TERM_TITLE
+##                     set on game launch to "Vision Engine - {{ game.full_name }}"
+##   __gs_pointer (set [TYPE]|init|demo [TYPE|list|reset])
+##     best-effort support for pointer control in game sessions
+##     relies on mouse support
+##     actions:
+##       set [TYPE] - sets pointer to TYPE or resets pointer
+##       init - sets up env for pointer function
+##       demo [TYPE|list|reset] - runs brief demo in subshell
+##                                can be passed TYPE to just demo pointer TYPE
+##                                lists types when passed list
+##                                uses TYPE '' when passed reset
+##                                meant for command line demo / test in current env
+##   __gs_term_esc_passthrough ESC-SEQ - pass ESC-SEQ through tmux if in tmux session
+##   __gs_winch_handler - exit term by setting GS_EXIT on winch signal
+##                        trapped to WINCH at term init runtime
+##                        leaves room for possible future resize handling
 ##   __gs_term_resolve_center WIDTH HEIGHT
 ##     resolve equations for x and y given WIDTH and HEIGHT of object being centered
 ##     expects x and y set in environment where called, and resolves 'c' to center given
 ##       offsets introduced by the provided WIDTH and HEIGHT
+##     if centering on odd w/h, goes for best effort based on what looks "right"
 ##
 ## Author: Daniel Tucker <github.com/Vision940>
 ##
@@ -45,14 +61,14 @@ __gs_term() {
 
       # Make sure cache inited
       __gs_required_args -n GS_CACHE || {
-        __gs_errormsg "Cache did not initialize" fatal
+        __gs_errormsg "Cache not initialized" fatal
         return 1
       }
 
       # Warn if not called from template
       [[ ${FUNCNAME[1]} =~ __gs_.*_term || "$2" == "noparent" ]] || {
         __gs_warnmsg "\`__gs_term init\` is best run from the __gs_{{ game.cmd_name }}_term template in templates/engine/game-utils"
-        __gs_warnmsg "Run with \$2 set to \"noparent\" to suppress this message"
+        __gs_warnmsg "Run with \"noparent\" to suppress this message"
       }
 
       # Ensure running interactively
@@ -87,6 +103,9 @@ __gs_term() {
         return 1
       }
 
+      # Save current term title
+      printf '\e[22;0t' && GS_TERM_TITLE_SAVED=true # deinit guard
+
       GS_OLD_STTY=$(stty -g) || {
         __gs_errormsg "Could not save state of terminal" fatal
         return 1
@@ -96,30 +115,177 @@ __gs_term() {
         __gs_errormsg "Could not set state of game terminal" fatal
         return 1
       }
+
+      return 0
     ;;
     _deinit_)
       local parent="$2"
       __gs_required_args parent || return 2
 
-      # Only run if return of $1 function
+      # Only run if trap triggered on return of $2 function
+      # In most cases parent will be __gs_{{ game.cmd_name }}_main
       [[ "${FUNCNAME[1]}" == "$parent" ]] || return 1
 
-      # Stop mouse functionality here because it prints to terminal
-      [[ -n "$GS_MOUSE_ENABLED" ]] && __gs_mouse deinit
+      # Stop mouse/focus functionality here because they print to terminal
+      ${GS_MOUSE_ENABLED:-false} && __gs_mouse deinit
+      ${GS_FOCUS_ENABLED:-false} && __gs_focus_events deinit
 
       [[ "$(trap -p WINCH)" =~ __gs_winch_handler ]] && trap - WINCH
 
+      tput esu # just in case, shouldn't really be necessary
       tput rmcup
       tput cnorm
       tput sgr0
 
-      stty "$GS_OLD_STTY"
+      # Restore terminal title
+      ${GS_TERM_TITLE_SAVED:-false} && printf '\e[23;0t'
+
+      [[ -n "$GS_OLD_STTY" ]] && stty "$GS_OLD_STTY"
       unset GS_OLD_STTY
 
       __gs_cache_log deinit
-      __gs_unset_vars_from_prefixes GS_X_ GS_Y_
+      __gs_unset_vars_from_prefixes GS_X_ GS_Y_ GS_TERM_
+    ;;
+    _title_)
+      local title="${2//[[:cntrl:]]/}"
+      [[ -v GS_TERM_TITLE && "$GS_TERM_TITLE" == "$title" ]] && return 0
+      printf '\033]0;%s\007' "$title"
+      GS_TERM_TITLE="$title"
     ;;
   esac
+}
+
+__gs_pointer() {
+  local action="$1"
+  # No args check for speed (it's seriously slow)
+
+  case _${action}_ in
+    _demo_)
+      # Demo to test compatibility in a terminal session
+      local shape="$2"
+      (
+        echo Running demo! XTERM_VERSION=${XTERM_VERSION@Q} TMUX=${TMUX@Q}
+        GS_MOUSE_ENABLED=true
+        $FUNCNAME init || return
+
+        [[ "$shape" == "list" ]] && {
+          echo "${!GS_TERM_POINTERS[@]}"
+          return 0
+        }
+
+        if [[ -n "$shape" || "$shape" == "reset" ]]; then
+          echo Swapping to "$shape" now!
+          [[ "$shape" == "reset" ]] && shape=''
+          $FUNCNAME set "$shape" || return
+          sleep 5
+        else
+          echo No shape specified, looping through all...
+          for pointer in "${!GS_TERM_POINTERS[@]}"; do
+            echo Swapping to "$pointer" now!
+            $FUNCNAME set "$pointer" || return
+            sleep 1
+          done
+        fi
+
+        echo Restoring pointer now!
+        $FUNCNAME set ''
+        echo Thanks for playing!
+      ) || echo "Errored out... whoops!"
+    ;;
+    _init_)
+      # Map of kitty (css) names to xterm names
+      # Gets cleaned up automatically in term deinit
+      # It seems like foot uses hand and hand1, but xterm docs and iTerm2 both
+      #   define hand1 and hand2, so those are used here
+      # Useful links:
+      #   https://sw.kovidgoyal.net/kitty/pointer-shapes/
+      #   https://codeberg.org/dnkl/foot/src/tag/1.25.0/cursor-shape.c#L62-L102
+      #   https://ghostty.org/docs/vt/osc/22
+      declare -gA GS_TERM_POINTERS=(
+        [default]=left_ptr [context-menu]='' [help]=question_arrow
+        [pointer]=hand1 [progress]=left_ptr_watch [wait]=watch
+        [cell]='' [crosshair]=crosshair [text]=xterm [vertical-text]=''
+        [alias]=dnd-link [copy]=dnd-copy [move]=dnd-move [no-drop]=dnd-no-drop
+        [not-allowed]=crossed_circle [grab]=hand2 [grabbing]=hand2
+        [e-resize]=right_side [n-resize]=top_side [ne-resize]=top_right_corner
+        [nw-resize]=top_left_corner [s-resize]=bottom_side
+        [se-resize]=bottom_right_corner [sw-resize]=bottom_left_corner
+        [w-resize]=left_side [ew-resize]=sb_h_double_arrow
+        [ns-resize]=sb_v_double_arrow [nesw-resize]=fd_double_arrow
+        [nwse-resize]=bd_double_arrow [col-resize]=sb_h_double_arrow
+        [row-resize]=sb_v_double_arrow [all-scroll]=fleur [zoom-in]=''
+        [zoom-out]=''
+      )
+
+      # Are we going to use the xterm (X11) aliases?
+      GS_TERM_POINTER_X11=false
+      if [[ -n "$TMUX" ]]; then
+        command -v tmux &>/dev/null || return 0 # if this fails, just leave...
+        local termType=$(tmux display-message -p '#{client_termtype}' 2>/dev/null)
+        case "${termType,,}" in
+          xterm*|iterm2*) GS_TERM_POINTER_X11=true ;;
+        esac
+      elif [[ -n "$XTERM_VERSION" || "$TERM_PROGRAM" == "iTerm.app" ]]; then
+        GS_TERM_POINTER_X11=true
+      fi
+    ;;
+    _set_)
+      # We don't care one bit if mouse is disabled
+      ${GS_MOUSE_ENABLED:-false} || return 0
+
+      # Note that OSC 22 sequence with empty string resets the pointer
+      local shape="${2-}"
+
+      # Our work here could already be done
+      [[ -v GS_TERM_POINTER && "$GS_TERM_POINTER" == "$shape" ]] && return
+
+      # This instead of required args for speed
+      # This could be getting called frequently on mouse-moves
+      [[ -v 'GS_TERM_POINTERS[default]' ]] || {
+        __gs_errormsg "Pointer map unavailable"
+        return 1
+      }
+
+      # Validate against kitty OSC 22 pointer shapes (plus a few)
+      if [[ -n "$shape" && ! ${GS_TERM_POINTERS["$shape"]+_} ]]; then
+        __gs_errormsg "Invalid pointer shape: ${shape@Q}"
+        return 2
+      fi
+
+      # Map to xterm shape if needed
+      local termShape="$shape"
+      $GS_TERM_POINTER_X11 && {
+        if [[ -n "$shape" ]]; then
+          termShape="${GS_TERM_POINTERS["$shape"]:-xterm}"
+        else
+          # In testing, 'xterm' and 'hand' both set the cursor to default
+          #   in xterm, which didn't respond to empty string reset
+          termShape="xterm"
+        fi
+      }
+
+      # Support here should be:
+      # kitty, xterm, and ghostty, with partial iTerm2 and foot support
+      # tmux should work if allow-passthrough is set to on
+      local seq
+      # Fun fact: \a (bell,\007) can usually replace \e\ in OSC sequences
+      printf -v seq '\e]22;%s\a' "$termShape"
+      __gs_term_esc_passthrough "$seq" || return 1
+      GS_TERM_POINTER="$shape"
+    ;;
+  esac
+}
+
+__gs_term_esc_passthrough() {
+  # Small helper to pass escape sequences through tmux if tmux is enabled
+  local seq="$1"
+  if [[ -n "$TMUX" ]]; then
+    # Wrap in DCS passthrough sequence
+    seq="${seq//$'\e'/$'\e\e'}"
+    printf '\ePtmux;%s\e\\' "$seq"
+  else
+    printf '%s' "$seq"
+  fi
 }
 
 __gs_winch_handler() {

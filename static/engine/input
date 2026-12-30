@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 
 #TODO: docs
-# default-binds can be temporarily overwritten by a game and then re-establised by calling default-binds again
+# default-binds can be temporarily overwritten by a game and then re-established by calling default-binds again
 # doc default recursion parameter here and in event/scene
+# Use __gs_keyboard print-binds on an initialized client to see the default binds array
 
 __gs_keyboard() {
   local action="$1"
@@ -15,7 +16,7 @@ __gs_keyboard() {
       __gs_required_args -nv GS_KEYBOARD_BINDS || return 1
 
       [[ -n "${GS_KEYBOARD_BINDS[$key]+_}" ]] && {
-        $nooverwrite || {
+        $nooverwrite && {
           __gs_errormsg "Attempt to overwrite binding for ${key}: ${GS_KEYBOARD_BINDS[$key]}"
           return 1
         }
@@ -33,7 +34,7 @@ __gs_keyboard() {
         return 0
       }
 
-      # Only unbind if event matches if event specified
+      # Only unbind if event matches when event specified
       [[ -z "$event" || "${GS_KEYBOARD_BINDS[$key]}" == "$event" ]] || return 0
 
       unset 'GS_KEYBOARD_BINDS["$key"]'
@@ -43,11 +44,14 @@ __gs_keyboard() {
       __gs_stream -f "$(tty)" create keyboard rw || return 1
 
       # Make sure shell never tries to ^C while running
-      __gs_trap_check INT || return 1
+      __gs_trap_check SIGINT || return 1
       trap '' INT
 
-      # Make sure mouse is enabled after keyboard
-      unset GS_MOUSE_ENABLED
+      # Make sure mouse/focus is enabled after keyboard
+      GS_MOUSE_ENABLED=false GS_FOCUS_ENABLED=false
+
+      # Erase previous keyboard read state
+      unset GS_KEYBOARD_PARTIAL GS_KEYBOARD_PENDING
 
       # Set up default key bindings
       $FUNCNAME default-binds
@@ -83,114 +87,317 @@ __gs_keyboard() {
       for key in $'\n' $'\r'; do
         GS_KEYBOARD_BINDS["$key"]="enter"
       done
+      local fkeys=(11 12 13 14 15 17 18 19 20 21 23 24)
+      for (( key=0; key<${#fkeys[@]}; key++ )); do
+        GS_KEYBOARD_BINDS["[${fkeys[key]}~"]="f$((key + 1))"
+      done
 
       # Make default events for common keys
       GS_KEYBOARD_BINDS[$'\E']="pause"
       GS_KEYBOARD_BINDS[$'\t']="tab"
-      GS_KEYBOARD_BINDS[\[Z]="shifttab"
+      GS_KEYBOARD_BINDS['[Z']="shifttab"
+      GS_KEYBOARD_BINDS[$'\b']="backspace"
       GS_KEYBOARD_BINDS[$'\177']="backspace"
-      GS_KEYBOARD_BINDS[\ ]="space"
+      GS_KEYBOARD_BINDS[' ']="space"
+      GS_KEYBOARD_BINDS['[2~']="insert"
+      GS_KEYBOARD_BINDS['[3~']="delete"
+      GS_KEYBOARD_BINDS['[5~']="page-up"
+      GS_KEYBOARD_BINDS['[6~']="page-down"
+      GS_KEYBOARD_BINDS['[H']="home"
+      GS_KEYBOARD_BINDS['[F']="end"
+
+      # Support focus events
+      GS_KEYBOARD_BINDS['[I']="focus-gained"
+      GS_KEYBOARD_BINDS['[O']="focus-lost"
     ;;
     _deinit-stream_)
       # Destroy stream
       __gs_stream destroy keyboard
 
-      # Unset keybindings
-      unset GS_KEYBOARD_BINDS
+      # Unset keybindings and state vars
+      __gs_unset_vars_from_prefixes GS_KEYBOARD_
     ;;
     _deinit-trap_)
       # Restore SIGINT handling
       [[ "$(trap -p INT)" == "trap -- '' SIGINT" ]] && trap - INT
     ;;
-    _read_)
+    _read_|_drain_)
+      # Much simplified from original implementation with less assumptions
+      # Reworked to avoid weird input-eating behaviours with mouse move draining
+      # Saves into GS_KEYBOARD_PENDING if it reads ahead of itself
+      # Provides drain action to read more than 1 per call
+      # Sorry for the media references. They give me focus, make me stronger...
+
+      local max=1
+      [[ "$action" == "drain" ]] && max="${2:-8}"
+      [[ "$max" =~ ^[1-9][0-9]*$ ]] || {
+        __gs_errormsg "Expects positive integer count to drain: $max"
+        return 2
+      }
+
+      local key ruby drained REPLY=
       __gs_required_args -n GS_KEYBOARD_FD || return 1
 
-      local key= retVal
-      local escape_char=$'\u1b'
-      IFS= read -ru "$GS_KEYBOARD_FD" -rsn1 -d '' -t 0.001 key 2>/dev/null
-      retVal=$?
-
-      if (( retVal == 0 )) && [[ $key == "$escape_char" ]]; then
-        IFS= read -ru "$GS_KEYBOARD_FD" -rsn2 -t 0.001 key 2>/dev/null
-        retVal=$?
-        (( retVal == 0 )) || { key=$escape_char; retVal=0; }
-
-        # Catch mouse events if enabled
-        if (( retVal == 0 )) && [[ $key == "[<" && -n "$GS_MOUSE_ENABLED" ]]; then
-          local ch
-          key=
-          while IFS= read -ru "$GS_KEYBOARD_FD" -rsn1 -t 0.001 ch 2>/dev/null; do
-            key+=$ch
-            [[ $ch == M || $ch == m ]] && break
-          done
-          retVal=$?
-
-          # Drain mouse move buffer to latest pos
-          if [[ $key =~ ^35\;[0-9]+\;[0-9]+M$ ]]; then
-            local seq
-            local last=$key
-
-            while :; do
-              IFS= read -ru "$GS_KEYBOARD_FD" -rsn1 -t 0.0005 key 2>/dev/null || break
-              [[ $key == $'\e' ]] || break
-
-              IFS= read -ru "$GS_KEYBOARD_FD" -rsn2 -t 0.0005 key 2>/dev/null || break
-              [[ $key == "[<" ]] || break
-
-              key=
-              while IFS= read -ru "$GS_KEYBOARD_FD" -rsn1 -t 0.0005 ch 2>/dev/null; do
-                key+=$ch
-                [[ $ch == M || $ch == m ]] && break
-              done
-
-              [[ $key =~ ^35\;[0-9]+\;[0-9]+M$ ]] || break
-              last=$key
-            done
-            key=$last
-          fi
+      # Ruby keeps reading until max shows up? is this anything
+      for (( ruby=0; ruby<max; ruby++ )); do
+        # Consume pending input before reading terminal
+        if [[ -v GS_KEYBOARD_PENDING ]]; then
+          key="$GS_KEYBOARD_PENDING"
+          unset GS_KEYBOARD_PENDING
+        else
+          # Return fine if no/partial key read
+          __gs_keyboard_read_fd || return 0
+          key="$REPLY"
         fi
-      fi
+
+        # Drain consecutive mouse moves
+        # Necessary bc mouse movement produces a ton of events
+        drained=0
+        if [[ "$key" =~ ^(3[2-9]|[45][0-9]|6[0-3])\;[0-9]+\;[0-9]+M$ ]]; then
+          local movecode="${key%%;*}"
+          while (( drained < 150 )) && __gs_keyboard_read_fd 0.0005; do
+            if [[ "$REPLY" == "$movecode;"*M ]]; then
+              key="$REPLY"
+            else
+              # Preserve the next non-movecode event
+              GS_KEYBOARD_PENDING="$REPLY"
+              break
+            fi
+            ((drained++))
+          done
+        fi
+
+        # Raise event if appropriate
+        $FUNCNAME raise-event "$key" || return
+
+        # You're still here? It's over. Go home.
+        $GS_EXIT && break
+
+        # That'll do, pig... this would mean we've processed >=150 inputs
+        (( drained == 150 )) && break
+      done
+
+      # That's all, folks!
+      return 0
+    ;;
+    _print-binds_)
+      # Intended as window into internals for initialized clients
+      __gs_bash_ver_check 4.4 || {
+        __gs_errormsg "Bash version too low"
+        return 1
+      }
+      (
+        $FUNCNAME default-binds || return 1
+        local key
+        for key in "${!GS_KEYBOARD_BINDS[@]}"; do
+          printf '%s=%s\n' "${GS_KEYBOARD_BINDS[$key]}" "${key@Q}"
+        done | LC_ALL=C sort -t= -k1,1
+      )
+    ;;
+    _raise-event_)
+      local key="$2"
+      __gs_required_args key || return 2
+      __gs_required_args -nv GS_KEYBOARD_BINDS || return 1
 
       # This can print between frame draws, hence its own handling
-      if [[ -n "$key" ]] && (( GS_DEBUGLEVEL >= 10 )); then
+      if (( GS_DEBUGLEVEL >= 10 )); then
         tput cup $(( LINES - 1 )) 0
         printf '\033[1;48;2;0;0;0;38;2;255;255;255m%q\033[0m' "$key"
       fi
 
-      # Return fine if no key read
-      (( retVal != 0 )) && return 0
+      local event arg
 
       # Handle key press by raising relevant event
-      if [[ $key =~ ^([0-9]+)\;([0-9]+)\;([0-9]+)([Mm])$ ]]; then
-        local code=${BASH_REMATCH[1]}
-        local x=${BASH_REMATCH[2]}
-        local y=${BASH_REMATCH[3]}
+      if [[ "$key" =~ ^([0-9]+)\;([0-9]+)\;([0-9]+)([Mm])$ ]]; then
+        # x - 1 and y - 1 because mouse pos is 1-indexed
+        local code=$(( 10#${BASH_REMATCH[1]} ))
+        local x=$(( 10#${BASH_REMATCH[2]} - 1 ))
+        local y=$(( 10#${BASH_REMATCH[3]} - 1 ))
         local final=${BASH_REMATCH[4]}
 
-        # y - 1 because want the point of the mouse
-        GS_MOUSE_POS="${x},$(( y - 1 ))"
+        # Store pos on all inputs
+        GS_MOUSE_POS="$x,$y"
 
+        # Extract modifier flags and remove from code
+        GS_MOUSE_MODIFIERS=$(( code & 2#00011100 ))
+        code=$(( code & ~2#00011100 ))
+
+        if (( GS_DEBUGLEVEL >= 11 )); then
+          # Actually print mouse pos to screen for debug
+          # This is really fun to play with
+          tput cup $y $x
+          printf 'm'
+        fi
+
+        # SGR mouse crash course #
+        # 0b00000000 left button
+        # 0b00000001 middle button
+        # 0b00000010 right button
+        # 0b00000011 no buttons
+        # 0b00000100 shift
+        # 0b00001000 meta/alt
+        # 0b00010000 ctrl
+        # 0b00100000 motion
+        # 0b01000000 scroll up
+        # 0b01000001 scroll down
+        # 0b01000010 scroll left
+        # 0b01000011 scroll right
+        # M is press/motion/scroll, m is release
         case "${code}:${final}" in
-          0:M)  __gs_event raise mouse-left-down ;;
-          1:M)  __gs_event raise mouse-middle-down ;;
-          2:M)  __gs_event raise mouse-right-down ;;
-          0:m)  __gs_event raise mouse-left-up ;;
-          1:m)  __gs_event raise mouse-middle-up ;;
-          2:m)  __gs_event raise mouse-right-up ;;
-          35:M) __gs_event raise mouse-move ;;
+          0:M)  event="mouse-left-down" ;;
+          1:M)  event="mouse-middle-down" ;;
+          2:M)  event="mouse-right-down" ;;
+          0:m)  event="mouse-left-up" ;;
+          1:m)  event="mouse-middle-up" ;;
+          2:m)  event="mouse-right-up" ;;
+          3[2-5]:M)
+            GS_MOUSE_MOVE_BUTTON=$(( code & 2#00000011 ))
+            event="mouse-move"
+          ;;
+          64:M) event="mouse-scroll-up" ;;
+          65:M) event="mouse-scroll-down" ;;
+          66:M) event="mouse-scroll-left" ;;
+          67:M) event="mouse-scroll-right" ;;
         esac
       elif [[ "$key" == $'\003' ]]; then
         __gs_errormsg "Game exited improperly with ^C"
-        __gs_errormsg "Open game menu with ESC to exit"
+        __gs_errormsg "Open pause menu with ESC to exit"
         return 1
       elif [[ -n "${GS_KEYBOARD_BINDS[$key]+_}" ]]; then
-        local arg
         [[ $key == $'\E' ]] && arg="-f" # always full recursion for pause
-        __gs_event raise $arg "${GS_KEYBOARD_BINDS[$key]}"
+        $GS_FOCUS_ENABLED && [[ ' [I [O ' =~ " $key " ]] && arg="-f" # always full recursion for focus
+        event="${GS_KEYBOARD_BINDS[$key]}"
       fi
+
+      # Current implementation just warns on handler error
+      # Could enforce success, but that seems harsh
+      if [[ -n "$event" ]]; then
+        __gs_event raise $arg "$event" ||
+          __gs_warnmsg "Event handler for \"$event\" failed with exit code $?"
+      fi
+
       return 0
     ;;
   esac
+}
+
+__gs_keyboard_read_fd() {
+  # Reads 7-bit representations of C1 control functions (CSI/SS3)
+  # Assuming 7-bit seems to be an extremely safe modus operandi
+  # https://stackoverflow.com/a/71644962
+
+  # Also reads normal input, don't worry
+  # Lightheartedly commented to undercut how much there was to learn in implementation
+  #   and, hopefully, to reduce pain of future understanding
+  # Separate function for speed and simplicity
+
+  local timeout="${1:-0.001}"
+  local subTimeout=.005 # longer fixed timeout for multi-char reads
+  local escape_char=$'\u1b'
+  local ch key="${GS_KEYBOARD_PARTIAL:-}"
+  REPLY=
+
+  unset GS_KEYBOARD_PARTIAL
+
+  # Read key in if no partial input remains
+  # Partial input will exist if past sequence read failed
+  if [[ -z "$key" || "$key" == "$escape_char" ]]; then
+    # Read initial character if not esc
+    if [[ -z "$key" ]]; then
+      IFS= read -ru "$GS_KEYBOARD_FD" -rsn1 -d '' -t "$timeout" key 2>/dev/null || return 1
+    fi
+    # bc -d '', we could have NUL (0x00/Ctrl+@)
+    [[ -n "$key" ]] || return 1
+
+    # No escape => return key! all too ez
+    [[ "$key" != "$escape_char" ]] && { REPLY="$key"; return 0; }
+
+    # It's an escape... check what's next
+    IFS= read -ru "$GS_KEYBOARD_FD" -rsn1 -d '' -t "$subTimeout" ch 2>/dev/null || {
+      # Nothing next => return escape! simple enough
+      REPLY="$escape_char"
+      return 0
+    }
+
+    # Sigh, we're in for it now...
+    # Olivia Newton-John voice: let's get technical!
+    case "$ch" in
+      # '[' (05/11, or 0x5B) here means we have a CSI (Control Sequence Introducer) sequence
+      # 'O' (04/15, or 0x4F) here means we have a SS3 (Single Shift 3) sequence
+      # We begrudgingly support SS3 sequences, to an extent, here
+      #   because "Application Mode" will mutilate our arrow and function keys
+      #   into unrecognizable (by us) sequences otherwise
+      # Note, though, that terminals often use SS3 for F1-F4 even without Application Mode
+      '['|'O') key="$ch" ;;
+      "$escape_char")
+        # We got a second escape... this is a mess
+        # This removes Alt+Escape as a possible input, but it's so worth it
+        GS_KEYBOARD_PARTIAL="$escape_char"
+        REPLY="$escape_char"
+        return 0
+      ;;
+      *)
+        # No/unsupported escape sequence => return esc+char! phew, close one
+        REPLY="${escape_char}${ch}"
+        return 0
+      ;;
+    esac
+  fi
+
+  # Read until final char of escape sequence
+  local LC_ALL=C # no weird sorting here, please
+  while IFS= read -ru "$GS_KEYBOARD_FD" -rsn1 -d '' -t "$subTimeout" ch 2>/dev/null; do
+    # If we get an interrupting sequence, just break out
+    if [[ "$ch" == "$escape_char" ]]; then
+      GS_KEYBOARD_PARTIAL="$escape_char"
+      return 1
+    fi
+    key+="$ch"
+
+    # Some terminals could use ESC[[ sequences for F1-F5
+    [[ "$key" == '[[' ]] && continue
+
+    ## Context break! ##
+    ## ECMA-48 Section 5.4 d) says final byte of CSI sequence is 04/00 to 07/14
+    ## This means 0x40 to 0x7E, which is @-~
+    ## @-~ == @ABCDEFGHIJKLMNOPQRSTUVWXYZ[\]^_`abcdefghijklmnopqrstuvwxyz{|}~
+    ## The final byte range contains no chars from parameter/intermediate bytes
+    ## https://ecma-international.org/publications-and-standards/standards/ecma-48
+
+    # So, given context, this checks if char is final CSI byte
+    # This also works for supported SS3 bc the third byte options are all in the range
+    if [[ "$ch" == [@-~] ]]; then
+      # Strip SGR mouse prefix if present
+      $GS_MOUSE_ENABLED && [[ "$key" =~ ^\[\<[0-9]+\;[0-9]+\;[0-9]+[Mm]$ ]] && key="${key#'[<'}"
+
+      # Normalize equivalent terminal key sequences
+      # https://retrocomputing.stackexchange.com/a/9268
+      # ^ this link is a great resource in general, but the question for that answer
+      #   is useful for demonstrating alternate sequences on the same keys
+      case "$key" in
+        # Normalize supported SS3 (arrows/home/end) to CSI
+        O[ABCDFH])    key="[${key:1}" ;;
+
+        # Normalize home/end
+        '[1~'|'[7~')  key='[H' ;;
+        '[4~'|'[8~')  key='[F' ;;
+
+        # Normalize function keys
+        OP|'[[A')     key='[11~' ;; # f1
+        OQ|'[[B')     key='[12~' ;; # f2
+        OR|'[[C')     key='[13~' ;; # f3
+        OS|'[[D')     key='[14~' ;; # f4
+        '[16~'|'[[E') key='[15~' ;; # f5
+      esac
+      # Complete escape sequence => return it! yay
+      REPLY="$key"
+      return 0
+    fi
+  done
+
+  # Sequence read broke, we're stuck with an incomplete sequence for now
+  GS_KEYBOARD_PARTIAL="$key"
+  return 1
 }
 
 #TODO: bind mouse-move as full recursion event?
@@ -200,18 +407,83 @@ __gs_mouse() {
 
   case _${action}_ in
     _init_)
-      __gs_required_args -n GS_KEYBOARD_FD
+      __gs_required_args -n GS_KEYBOARD_FD || return 1
 
       # Tell terminal to print mouse events
-      printf '\e[?1003h\e[?1006h' >&"$GS_KEYBOARD_FD"
-      export GS_MOUSE_ENABLED=y
+      printf '\e[?1003h\e[?1006h' >&"$GS_KEYBOARD_FD" || {
+        __gs_errormsg "Could not turn on terminal mouse reporting"
+        return 1
+      }
+      export GS_MOUSE_ENABLED=true
+
+      # Init mouse state variables
+      GS_MOUSE_POS="0,0" GS_MOUSE_MOVE_BUTTON=3 GS_MOUSE_MODIFIERS=0
+
+      __gs_pointer init
+      __gs_debugmsg "Mouse events and pointer enabled"
     ;;
     _deinit_)
       __gs_required_args -nd GS_KEYBOARD_FD || return 1
 
+      # No pointer deinit needed because it uses the GS_TERM_ namespace
+      [[ -v GS_TERM_POINTER ]] && __gs_pointer set '' # reset default pointer
+
       # Tell terminal to stop printing mouse events
       printf '\e[?1003;1006l' >&"$GS_KEYBOARD_FD"
       __gs_unset_vars_from_prefixes GS_MOUSE_
+    ;;
+  esac
+}
+
+__gs_mouse_sgr() {
+  local action="$1"
+  case _${action}_ in
+    _has-modifier_)
+      local mask
+      case "$2" in
+        shift)    mask=$((2#00000100)) ;;
+        alt|meta) mask=$((2#00001000)) ;;
+        ctrl)     mask=$((2#00010000)) ;;
+        *) return 2 ;;
+      esac
+      (( ${GS_MOUSE_MODIFIERS:-0} & mask ))
+    ;;
+    _drag-btn_)
+      local button="${GS_MOUSE_MOVE_BUTTON:-3}"
+      case _${2-}_ in
+        _left_)   (( button == 2#00 )) ;;
+        _middle_) (( button == 2#01 )) ;;
+        _right_)  (( button == 2#10 )) ;;
+        __)       (( button != 2#11 )) ;;
+        *) return 2 ;;
+      esac
+    ;;
+  esac
+}
+
+__gs_focus_events() {
+  local action="$1"
+  __gs_required_args action || return 2
+
+  case _${action}_ in
+    _init_)
+      __gs_required_args -n GS_KEYBOARD_FD || return 1
+
+      # Tell terminal to print focus events
+      printf '\e[?1004h' >&"$GS_KEYBOARD_FD" || {
+        __gs_errormsg "Could not turn on terminal focus reporting"
+        return 1
+      }
+      export GS_FOCUS_ENABLED=true
+
+      __gs_debugmsg "Focus events enabled"
+    ;;
+    _deinit_)
+      __gs_required_args -nd GS_KEYBOARD_FD || return 1
+
+      # Tell terminal to stop printing focus events
+      printf '\e[?1004l' >&"$GS_KEYBOARD_FD"
+      __gs_unset_vars_from_prefixes GS_FOCUS_
     ;;
   esac
 }
