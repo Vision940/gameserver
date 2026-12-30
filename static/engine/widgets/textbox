@@ -6,6 +6,9 @@ __gs_textbox() {
   local action="$1" id="$2"
   __gs_required_args action || return 2
   [[ $action != setup ]] && { __gs_required_args id || return 2; }
+
+  local varId="${id^^}"
+  varId="${varId//-/_}"
   case _${action}_ in
     _init_)
       shift 2
@@ -35,8 +38,9 @@ __gs_textbox() {
       }
       local txtFile="$REPLY"
 
-      declare -ga "GSW_TEXTBOX_CONTENT_${id}"
-      local -n lines="GSW_TEXTBOX_CONTENT_${id}"
+      # Read text file content
+      declare -ga "GSW_TEXTBOX_CONTENT_$varId"
+      local -n lines="GSW_TEXTBOX_CONTENT_$varId"
       mapfile -t lines < "$txtFile" || {
         __gs_errormsg "Could not read file \"$txtFile\""
         return 1
@@ -61,18 +65,17 @@ __gs_textbox() {
       GSW_TEXTBOX_SCROLLBAR["$id"]="$scrollbar"
 
       # Bind q to exit textbox if not overwriting
-      __gs_keyboard bind 'q' 'gstb-quit' 'nooverwrite' || {
+      __gs_keyboard bind 'q' "gstb-quit-$id" 'nooverwrite' || {
         __gs_debugmsg "Could not bind q to exit for textbox"
       }
 
       return 0
     ;;
-    _close_)  ;;
     _destroy_)
       unset \
         'GSW_TEXTBOX_SCROLLBAR["$id"]' \
-        "GSW_TEXTBOX_CONTENT_${id}"
-      __gs_keyboard unbind 'q' 'gstb-quit'
+        "GSW_TEXTBOX_CONTENT_$varId"
+      __gs_keyboard unbind 'q' "gstb-quit-$id"
       __gs_node destroy "$id"
     ;;
     _find-file_)
@@ -93,21 +96,21 @@ __gs_textbox() {
       __gs_frame draw "$id" || return 1
 
       # Print designated text to screen
-      local -n lines="GSW_TEXTBOX_CONTENT_${id}"
-      local idx=1 height="${GSN_HEIGHT[$id]}"
-      local x0="${GSN_X0[$id]}" y0="${GSN_Y0[$id]}"
+      local -n lines="GSW_TEXTBOX_CONTENT_$varId"
+      local idx=1
+      local h="${GSN_HEIGHT["$id"]}" w="${GSN_WIDTH["$id"]}"
+      local x0="${GSN_X0["$id"]}" y0="${GSN_Y0["$id"]}"
       for line in "${lines[@]}"; do
-        (( height > idx )) || break
-        __gs_text $x $(( y0 + idx )) "$line"
+        (( h > idx )) || break
+        __gs_text $x0 $(( y0 + idx )) "${line:0:$(( w - 1 ))}"
         ((idx++))
       done
       return 0
     ;;
     #TODO: move scrollbar on directional input if it exists
     _subscribe-defaults_)
-      __gs_event subscribe "$id" pause     "__gs_event raise gstb-close"
-      __gs_event subscribe "$id" enter     "__gs_event raise gstb-close"
-      __gs_event subscribe "$id" gstb-quit "__gs_event raise gstb-close"
+      __gs_event subscribe "$id" enter     "__gs_event raise gstb-close-$id"
+      __gs_event subscribe "$id" gstb-quit-"$id" "__gs_event raise gstb-close-$id"
     ;;
     _setup_)
       declare -gA GSW_TEXTBOX_SCROLLBAR=()

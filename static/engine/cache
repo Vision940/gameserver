@@ -36,13 +36,22 @@ __gs_cache() {
         __gs_errormsg "Could not determine current terminal"
         return 1
       }
-      export GS_CACHE="/tmp/gameserver.${ttyOut//\//.}.$$.$GS_USER"
+      local tmpdir="${TMPDIR:-${TEMP:-${TMP:-/tmp}}}"
+      export GS_CACHE="${tmpdir%/}/gameserver.${ttyOut//\//.}.$$.$GS_USER"
       [[ -d "$GS_CACHE" ]] && {
-        __gs_errormsg "$GS_CACHE is somehow already a directory - please remove it to continue"
+        # The logic here is that a horrible crash would leave behind a partial
+        #   log that could be used to decipher what happened
+        # We want to make the user manually remove the crash dir (and whatever
+        #   bug reporting it might assist)
+        # Hopefully no user actually hits this... it's been hit in dev a number of times
+        __gs_errormsg "$GS_CACHE is somehow already a directory - please remove it to continue" fatal
         unset GS_CACHE
         return 1
       }
       command mkdir -p "$GS_CACHE"
+      command chmod 700 "$GS_CACHE" 2>/dev/null # nothing sensitive is actually saved here
+
+      return 0
     ;;
     _deinit_)
       __gs_required_args -nd GS_CACHE || return 1
@@ -130,17 +139,17 @@ __gs_cache_log() {
     ;;
     _deinit_)
       __gs_required_args -nd GS_CACHE GS_CACHE_LOG || return 1
-      if [[ -f "$GS_CACHE_LOG" ]]; then
-        [[ -n "$GS_DEBUGFILE" ]] && command cp "$GS_CACHE_LOG" "$GS_DEBUGFILE"
-        command cat "$GS_CACHE_LOG"
-        command rm -f "$GS_CACHE_LOG" 2>/dev/null
-      fi
-
       if __gs_fd is-open "$GS_CACHE_STDERR_FD"; then
         # Restore original stderr (or fall back to tty)
         exec 2>&"$GS_CACHE_STDERR_FD" || exec 2>/dev/tty
         __gs_fd close "$GS_CACHE_STDERR_FD"
         unset GS_CACHE_STDERR_FD
+      fi
+
+      if [[ -f "$GS_CACHE_LOG" ]]; then
+        [[ -n "$GS_DEBUGFILE" ]] && command cp "$GS_CACHE_LOG" "$GS_DEBUGFILE"
+        command cat "$GS_CACHE_LOG"
+        command rm -f "$GS_CACHE_LOG" 2>/dev/null
       fi
       unset GS_CACHE_LOG GS_DEBUGFILE
     ;;

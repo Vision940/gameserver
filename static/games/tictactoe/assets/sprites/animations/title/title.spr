@@ -24,7 +24,7 @@ animations/title/xiotoctox;4
 animations/title/xiotocxox;4
 animations/title/xiotocxox2;4
 animations/title/xioxocxox;4
-animations/title/xioxocxox;6
+animations/title/xioxocxox;8
 next-state=title
 
 
@@ -35,7 +35,7 @@ animations/title/oictxctoe;4
 animations/title/oixtxctoe;4
 animations/title/oixtxcooe;4
 animations/title/oixtxcoox;4
-animations/title/oixoxcoox;6
+animations/title/oixoxcoox;8
 next-state=title
 
 
@@ -49,6 +49,6 @@ animations/title/oixxxcooe;4
 animations/title/oixxxoooe;4
 animations/title/oixxxooxe;4
 animations/title/ooxxxooxe;4
-animations/title/ooxxxooxx;6
+animations/title/ooxxxooxx;8
 next-state=title
 

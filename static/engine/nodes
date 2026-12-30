@@ -13,7 +13,6 @@
 GS_WIDGET_TYPES=(button popup-menu textbox)
 
 #TODO: does test-collision go in node manager?
-#TODO: collision should take into account visibility
 __gs_node_manager() {
   local action="$1"
   __gs_required_args action || return 2
@@ -53,6 +52,17 @@ __gs_node() {
       local type="$2" id="$3"
       __gs_required_args type id || return 2
       shift 3
+
+      # This keeps variable conversion stable
+      #   (preserves assumptions / avoids collisions)
+      [[ "$id" =~ ^[a-z0-9]+(-[a-z0-9]+)*$ ]] || {
+        __gs_errormsg "Node id only permits kebab-case (lowercase alphanum + hyphens)"
+        return 2
+      }
+      [[ -n "${GSN_TYPE["$id"]+_}" ]] && {
+        __gs_errormsg "Node id collision on $id"
+        return 1
+      }
 
       local x y w h s t
       local centered=false
@@ -187,7 +197,30 @@ __gs_node() {
 
       local x0=${GSN_X0["$id"]} y0=${GSN_Y0["$id"]}
       local w=${GSN_WIDTH["$id"]} h=${GSN_HEIGHT["$id"]}
-      (( x >= x0 && x < x0 + w && y >= y0 && y < y0 + h ))
+
+      (( x >= x0 && x < x0 + w && y >= y0 && y < y0 + h )) || return 1
+
+      local sprId="${GSN_SPRITE["$id"]}"
+
+      # Nodes without sprites can just call it good based on bounds
+      [[ -n "$sprId" ]] || return 0
+
+      # Resolve current rawspr
+      if [[ "$sprId" != *_RAW ]]; then
+        local state frame
+        IFS=: read -r state frame <<<"${GSN_STATE["$id"]:-default}"
+        frame="${frame:-0}"
+
+        local frames=(${GSS_FRAMES["$sprId:$state:frames"]})
+        (( ${#frames[@]} )) || return 1
+        [[ "$frame" == hide ]] && frame=-1 # use last frame if hidden
+        sprId="${frames[frame]}"
+      fi
+      [[ -n "$sprId" ]] || return 1
+
+      # Does sprite have cell here?
+      local cell="${GSS_CELL["$sprId:$(( y - y0 )):$(( x - x0 ))"]}"
+      [[ -n "$cell" && "$cell" != ' ' ]]
     ;;
     _render_)
       local id="$2"

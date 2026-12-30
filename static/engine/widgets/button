@@ -24,7 +24,7 @@ __gs_button_manager() {
         local extraArgs=()
         [[ -n "$spr" ]] && extraArgs+=("-s" "$spr")
 
-        btnId="${id}_button_${idx}"
+        btnId="${id}-button-${idx}"
         __gs_button init "$btnId" "${extraArgs[@]}" -x "$x" -y "$y" "$label" "$event" || return 1
 
         __gs_node add-child "$id" "$btnId"
@@ -45,7 +45,9 @@ __gs_button_manager() {
     ;&
     _click_)
       # Click currently selected button
-      __gs_button click "${GSW_BTNMAN_SEL["$id"]}" || return 1
+      local btn="${GSW_BTNMAN_SEL["$id"]}"
+      [[ -n "${GSN_VISIBLE["$btn"]}" ]] || return 0
+      __gs_button click "$btn" || return 1
       return 0
     ;;
     _destroy_)
@@ -73,6 +75,8 @@ __gs_button_manager() {
 
       # Actually set selection
       [[ -n "${newSel:-}" ]] && GSW_BTNMAN_SEL["$id"]="$newSel"
+
+      return 0
     ;;
     _prev-btn_)
       local btn newSel=
@@ -87,6 +91,8 @@ __gs_button_manager() {
 
       # Actually set selection
       [[ -n "${newSel:-}" ]] && GSW_BTNMAN_SEL["$id"]="$newSel"
+
+      return 0
     ;;
     _render_)
       # Render each button
@@ -105,22 +111,29 @@ __gs_button_manager() {
       __gs_event subscribe "$id" enter "__gs_button_manager click '$id'"
 
       # Optionally support mouse
-      if [[ -n "${GS_MOUSE_ENABLED}" ]]; then
+      $GS_MOUSE_ENABLED && {
         __gs_event subscribe "$id" mouse-move "__gs_button_manager update-selected '$id'"
         __gs_event subscribe "$id" mouse-left-down "__gs_button_manager click-mouse '$id'"
-      fi
+      }
+
+      return 0
     ;;
     _update-selected_)
-      # Check for mouse override
-      [[ -z "$GS_MOUSE_ENABLED" ]] && return 0
+      # Check for mouse capability
+      $GS_MOUSE_ENABLED || return 0
+
+      # Only update when not dragging
+      __gs_mouse_sgr drag-btn && return 0
 
       # Get selected button as stored
       local sel="${GSW_BTNMAN_SEL["$id"]}"
 
-      local btn x y
-      IFS=',' read -r x y <<<"${GS_MOUSE_POS}"
+      local btn
       while IFS= read -r btn; do
-        if __gs_button contains-point "$btn" $x $y; then
+        # Invisible buttons shouldn't be selected
+        [[ -n "$btn" && -n "${GSN_VISIBLE["$btn"]}" ]] || continue
+
+        if __gs_button contains-point -m "$btn"; then
           sel="$btn"
           break
         fi
@@ -151,7 +164,7 @@ __gs_button() {
       (( OPTIND > 0 )) && shift $(( OPTIND - 1 ))
 
       [[ -z "${buttonSpr}" ]] && {
-        __gs_debugmsg "Using default button sprite for \"$id\""
+        __gs_debugmsg "Using default button sprite for \"$id\"" 3
         buttonSpr="widgets/button/button-default"
       }
 
@@ -201,8 +214,9 @@ __gs_button() {
       # Draw self
       __gs_frame draw "$id" || return 1
 
-      # If no label, our work here is done
+      # If no label or invisible, our work here is done
       [[ -n "$label" ]] || return 0
+      [[ -n "${GSN_VISIBLE["$id"]}" ]] || return 0
 
       # Draw text if label present
       local middleX=$(( x + ${GSN_WIDTH["$id"]} / 2 - ${#label} / 2 ))

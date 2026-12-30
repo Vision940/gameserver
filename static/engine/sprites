@@ -287,8 +287,9 @@ __gs_sprite_parser() {
       done < "$file"
 
       local w=0 h=0
-      local frames=(${GSS_FRAMES["${sprId}:${state}:frames"]% })
+      local frame
       for state in ${states[@]}; do
+        frames=(${GSS_FRAMES["${sprId}:${state}:frames"]% })
         for frame in ${frames[@]}; do
           local gss_w="${GSS_WIDTH[$frame]}" gss_h="${GSS_ROWS[$frame]}"
           (( gss_w > w )) && w=$gss_w

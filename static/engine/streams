@@ -18,13 +18,14 @@
 ##     actions:
 ##       init NAME - create FIFO named pipe in the GS_CACHE dir and store in GS_${NAME^^}
 ##       deinit GS_NAME - erase $GS_NAME FIFO named pipe from GS_CACHE
-##   __gs_fd (open FDVAR MODE PATH|close FD|is-open FD [MODE=rw])
-##     function to redirect logs/stderr while in the alt screen
+##   __gs_fd (open FDVAR MODE PATH|close FD|is-open FD)
+##     function to consistently and correctly manage file descriptors
+##     used to redirect logs/stderr while in the alt screen
 ##     MODE is one of (r|w|rw|dup) where dup creates a duplicate
 ##     actions:
 ##       open FDVAR MODE PATH - open FD on PATH with MODE and save FD to FDVAR
 ##       close FD: closes FD
-##       is-open FD [MODE=rw]: checks if FD is open according to MODE
+##       is-open FD: checks if FD is open
 ##   __gs_stream ([-f FIFO-REP] create|destroy) NAME
 ##     function to simplify and streamline FD/FIFO handling by creating "stream"
 ##       with consistent naming convention and components

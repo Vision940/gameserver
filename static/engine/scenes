@@ -49,6 +49,12 @@ __gs_scene_manager() {
       __gs_required_args scene || return 2
       [[ " ${GS_SCENE_STACK[@]} " =~ " $scene " ]]
     ;;
+    _open-if-not_)
+      local scene="$2" name="$3"
+      __gs_required_args scene name || return 2
+      __gs_required_fxns "__gs_${name}_${scene}" || return 2
+      $FUNCNAME in-stack "$scene" || __gs_${name}_${scene} open
+    ;;
     _push_)
       local scene="$2"
       __gs_required_args scene || return 2

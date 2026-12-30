@@ -101,12 +101,14 @@ __gs_perf() {
       (( total > 0 )) || return 0
 
       local avg
-      __gs_calc -d 2 -r avg "$GSP_FPS_TOT_COUNT*1000000/$total" || return 1
+      __gs_calc -d 2 -r avg "($GSP_FPS_TOT_COUNT+$GSP_FPS_COUNT)*1000000/$total" || return 1
       $logger "Average FPS: $avg"
       return 0
     ;;
     _set-max-fps_)
-      GSP_MAX_FPS=${2:-30}
+      local fps="${2:-30}"
+      [[ "$fps" =~ ^[1-9][0-9]*$ ]] || return 2
+      GSP_MAX_FPS="$fps"
       [[ "$GSP_CLOCK" != "seconds" ]] && GSP_RENDER_INTERVAL_US=$(( 1000000 / GSP_MAX_FPS ))
       return 0
     ;;

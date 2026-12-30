@@ -62,7 +62,6 @@ __gs_{{ game.cmd_name }}_imports {{ game.imports | join(' ') }}
     ;;
     {% endif %}
     _help_) : Open {{ game.cmd_name }} help
-      #TODO: man pages for games
       __gs_doccer
     ;;
     #TODO: add update specific handling to init latest game version as well
