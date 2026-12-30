@@ -22,6 +22,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 - Dependency on sort removed in builtin loading to avoid sort implementation compatibility issues.
 - Render intervals to no longer be controlled by main game loop.
 - Demo intro scene to control frame timing.
+- Frame draws send as "synchronized updates" with bsu/esu. This removes a lot of tearing that was present but taken for granted before.
 
 ### Fixed
 

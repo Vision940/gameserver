@@ -85,6 +85,8 @@ tput() {
 
 	local ESC=$'\x1b'
 	case "$1" in
+		bsu) printf '\e[?2026h' ;;
+		esu) printf '\e[?2026l' ;;
 		bel) echo -n $'\x7';;
 		sgr0 | me) echo -n "$ESC[0m";;
 		bold) echo -n "$ESC[1m";;

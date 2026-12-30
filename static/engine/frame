@@ -55,7 +55,7 @@ __gs_frame() {
       local sprId="${GSN_SPRITE["$id"]}"
 
       # Get raw spr if not provided one already
-      if [[ ! "$sprId" =~ "_RAW"$ ]]; then
+      if [[ "$sprId" != *_RAW ]]; then
         # Don't draw if invisible
         [[ -n "${GSN_VISIBLE["$id"]}" ]] || {
           __gs_debugmsg "Skipping draw - node $id invisible" 3
@@ -127,25 +127,28 @@ __gs_frame() {
       __gs_perf show-fps
 
       # Draw frame
+      tput bsu
       tput home
       if [[ "${GSB_LOADED[printa]:-false}" == "true" ]]; then
-        builtin printa GS_FRAME_CELLS || return 1
+        builtin printa GS_FRAME_CELLS || { tput esu; return 1; }
       else
         local IFS='' LC_ALL=C
-        printf '%s' "${GS_FRAME_CELLS[*]}"
+        printf '%s' "${GS_FRAME_CELLS[*]}" || { tput esu; return 1; }
       fi
+      tput esu
 
       # Count frame towards fps tracking
       __gs_perf count-frame
       return 0
     ;;
-    _reset_) declare -ga GS_FRAME_CELLS=() ;;
-    _restore-def_)
+    _remove-def_)
       __gs_scene_manager top
       local currScene="$REPLY"
       local var="GS_FRAME_CELLS_DEF_${currScene^^}"
       unset $var
+      return 0
     ;;
+    _reset_) declare -ga GS_FRAME_CELLS=() ;;
     _save-def_)
       __gs_scene_manager top
       local currScene="$REPLY"

@@ -63,6 +63,7 @@ __gs_scene_manager() {
     ;;
     _pop_)
       local scene="${GS_SCENE_STACK[-1]}"
+      __gs_frame remove-def
       __gs_debugmsg "Popped scene \"${scene}\"" 2
       unset 'GS_SCENE_EVENT_DEPTH["$scene"]' 'GS_SCENE_STACK[-1]'
       GS_FRAME_DIRTY=true
