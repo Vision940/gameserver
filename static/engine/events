@@ -58,11 +58,11 @@ __gs_event() {
       __gs_debugmsg "Checking for event with recursion level $recurse" 3
       local scene handler key i
       for (( i=top; i>=bottom; i-- )); do
-        scene=${GS_SCENE_STACK[$i]}
+        scene="${GS_SCENE_STACK["$i"]}"
         key="${scene}:${event}"
-        handler="${GS_ACTIVE_EVENTS[$key]}"
 
-        if [[ ${handler+_} ]]; then
+        if [[ -n "${GS_ACTIVE_EVENTS["$key"]+_}" ]]; then
+          handler="${GS_ACTIVE_EVENTS["$key"]}"
           __gs_debugmsg "Raising active event \"$key\"" 2
           GS_FRAME_DIRTY=true
           eval "$handler"
@@ -77,7 +77,7 @@ __gs_event() {
 
       local key="${scene}:${event}"
       $FUNCNAME is-active "$event" "$scene" && {
-        __gs_debugmsg "Overwriting event subscription for \"${key}\": \"${GS_ACTIVE_EVENTS[$REPLY]}\" -> \"$handler\"" 3
+        __gs_debugmsg "Overwriting event subscription for \"${key}\": \"${GS_ACTIVE_EVENTS["$key"]}\" -> \"$handler\"" 3
       }
       __gs_debugmsg "Subscribed event \"${key}\" to handler \"${handler}\"" 2
 
