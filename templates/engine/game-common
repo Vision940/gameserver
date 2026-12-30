@@ -69,6 +69,10 @@ __gs_{{ game.cmd_name }}_common() {
       # Init mouse handler after keyboard
       __gs_mouse init || return 1
       {% endif %}
+      {% if game.focus_events %}
+      # Init focus support after keyboard
+      __gs_focus_events init || return 1
+      {% endif %}
       # Set up event env
       __gs_event setup || return 1
       # Set up scene env
@@ -89,7 +93,7 @@ __gs_{{ game.cmd_name }}_common() {
       # Remove game name and exit tracker from env
       unset GS_GAME GS_EXIT
       # __gs_GAME_term's RETURN trap runs __gs_term deinit so that is omitted here
-      # __gs_term deinit deinits mouse, so that is also omitted
+      # __gs_term deinit deinits mouse and focus, so those are also omitted
       # Close keyboard handler - must be before deinit cache
       __gs_keyboard deinit-stream
       # Remove entire game cache

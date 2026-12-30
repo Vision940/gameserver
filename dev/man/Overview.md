@@ -43,3 +43,11 @@ When a node needs to print, this is roughly what happens:
 
 This way, the sprite function acts as more of an art manager and all functional node interaction with the screen/game is controlled in the node itself.
 
+## Conventions
+
+All games using the Vision Engine are expected to have a title screen and pause menu. These can be customized from the defaults, but they are expected to exist. This aims to provide familiarity to users and create a unified feel throughout the server's games.
+
+All games using the Vision Engine are also expected to use the latest intro version available at development start. This aims to give users a visual indication of what to expect from a game as the engine progresses. It will also be a cool way to show passage of time. Ideally the engine intro gets more complex/cool as it gets iterated upon, à la UFO 50.
+
+Fatal errors are reserved for client/game runtime startup. Most Vision Engine game errors are fatal in general, but the fatal option to `__gs_errormsg` is only really used in startup error messages.
+

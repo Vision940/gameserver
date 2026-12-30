@@ -49,6 +49,9 @@ __gs_{{ game.cmd_name }}_term() {
         __gs_errormsg "Could not init term"
         return 1
       }
+      __gs_term title "Vision Engine - {{ game.full_name }}"
+
+      return 0
     ;;
     _env_)
       local min_y={{ game.size_y_min }}

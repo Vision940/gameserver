@@ -28,7 +28,10 @@ if ! declare -F __gs_{{ game.cmd_name }}_controls &>/dev/null; then
         __gs_textbox subscribe-defaults $scene || return 1
 
         # Want to exit the scene if textbox has closed
-        __gs_event subscribe $scene gstb-close '__gs_{{ game.cmd_name }}_controls close'
+        __gs_event subscribe $scene gstb-close-$scene '__gs_{{ game.cmd_name }}_controls close'
+
+        # Want to close the textbox on escape
+        __gs_event subscribe $scene pause "__gs_event raise gstb-close-$scene"
       ;;
       _render_) __gs_textbox render $scene ;;
       _close_)

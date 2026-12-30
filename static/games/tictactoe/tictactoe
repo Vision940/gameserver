@@ -12,8 +12,8 @@ __gs_tictactoe_main() {
 
   # Run until exit raised
   until $GS_EXIT; do
-    # Read input
-    __gs_keyboard read || return 1
+    # Read input (up to 8 events)
+    __gs_keyboard drain || return 1
 
     # Render game
     __gs_render tictactoe || return 1

@@ -30,6 +30,9 @@ if ! declare -F __gs_{{ game.cmd_name }}_title &>/dev/null; then
         __gs_button_manager subscribe-defaults $scene
         __gs_event subscribe $scene quit '{ export GS_EXIT=true; }'
         __gs_event subscribe $scene pause '__gs_{{ game.cmd_name }}_pause open'
+        $GS_FOCUS_ENABLED && {
+          __gs_event subscribe $scene focus-lost '__gs_scene_manager open-if-not pause {{ game.cmd_name }}'
+        }
 
         local name="{{ game.cmd_name }}"
         local verVar="GS_${name^^}_VER"
