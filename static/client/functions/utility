@@ -37,35 +37,50 @@
 ##
 
 __gs_required_args() {
+  # Fast path if we don't need to debug or parse opts
+  local _arg
+  if (( GS_DEBUGLEVEL < 4 )) && [[ "$1" != -?* ]]; then
+    for _arg; do # implicit loop on $@
+      [[ -z "${!_arg}" ]] && {
+        __gs_errormsg "Missing required arg $_arg to ${FUNCNAME[1]}"
+        return 2
+      }
+    done
+    return 0
+  fi
+
   local isArg=true
   local vague=false
   local logger=__gs_errormsg
-  local opt OPTIND OPTARG
-  while getopts 'ndvq' opt; do
-    case "$opt" in
-      d) logger=__gs_debugmsg ;;
-      n) isArg=false ;;
-      v) vague=true ;;
-      q) logger=: ;;
-      *) __gs_errormsg "Unrecognized option to required args"; return 2 ;;
-    esac
-  done
-  shift $(( OPTIND - 1 ))
 
-  local arg
+  # Run getopts iff there is an arg
+  [[ "$1" == -?* ]] && {
+    local opt OPTIND OPTARG
+    while getopts 'ndvq' opt; do
+      case "$opt" in
+        d) logger=__gs_debugmsg ;;
+        n) isArg=false ;;
+        v) vague=true ;;
+        q) logger=: ;;
+        *) __gs_errormsg "Unrecognized option to required args"; return 2 ;;
+      esac
+    done
+    shift $(( OPTIND - 1 ))
+  }
+
   local argType="required arg"
   $isArg || argType="env var"
-  for arg in $@; do
+  for _arg; do
     if $vague; then
-      __gs_debugmsg "Checking $argType $arg to ${FUNCNAME[1]} is declared" 4
-      declare -p $arg &>/dev/null || {
-        $logger "Missing $argType $arg to ${FUNCNAME[1]}"
+      (( GS_DEBUGLEVEL >= 4 )) && __gs_debugmsg "Checking $argType $_arg to ${FUNCNAME[1]} is declared" 4
+      declare -p "$_arg" &>/dev/null || {
+        $logger "Missing $argType $_arg to ${FUNCNAME[1]}"
         return 1
       }
     else
-      __gs_debugmsg "Checking $argType $arg to ${FUNCNAME[1]} has value - \"${!arg}\"" 4
-      [[ -z "${!arg}" ]] && {
-        $logger "Missing $argType $arg to ${FUNCNAME[1]}"
+      (( GS_DEBUGLEVEL >= 4 )) && __gs_debugmsg "Checking $argType $_arg to ${FUNCNAME[1]} has value - \"${!_arg}\"" 4
+      [[ -z "${!_arg}" ]] && {
+        $logger "Missing $argType $_arg to ${FUNCNAME[1]}"
         return 2
       }
     fi

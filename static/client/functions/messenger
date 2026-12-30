@@ -72,12 +72,15 @@ __gs_api_key() {
       command echo -n "$key" > "$GS_AUTH_FILE" 2>/dev/null
       command chmod 600 "$GS_AUTH_FILE" 2>/dev/null
 
-      [[ "$(command cat "$GS_AUTH_FILE" 2>/dev/null)" == "$key" ]]
+      local stored
+      { stored=$(<"$GS_AUTH_FILE"); } 2>/dev/null
+      [[ "$stored" == "$key" ]]
       return
     ;;
     _remove_)
       unset GS_API_KEY GS_USER_STATE
       [[ -f "$GS_AUTH_FILE" ]] && command rm -f "$GS_AUTH_FILE" 2>/dev/null
+      return
     ;;
   esac
 }

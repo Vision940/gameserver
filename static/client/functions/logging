@@ -47,6 +47,9 @@ __gs_setdebug() {
 
 # __gs_errormsg "ERR" [FATALFLAG]
 __gs_errormsg() {
+  # Okay, all errors should be fatal during game runtime
+  # BUT! fatal should really only be passed during game startup / client init errors
+  # This is convention, let it be so
   echo -e "${FUNCNAME[-1]}: [\033[38;2;255;0;0;1m${2:+FATAL }ERROR\033[0m] $1" 1>&2
   ((GS_DEBUGLEVEL)) && stacktrace
   return 0
