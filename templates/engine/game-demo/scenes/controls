@@ -21,7 +21,7 @@ if ! declare -F __gs_{{ game.cmd_name }}_controls &>/dev/null; then
       _open_)
         __gs_scene_manager push $scene
         __gs_frame save-def
-        __gs_textbox init $scene -b \
+        __gs_textbox init $scene -b -p 1 \
           -f "controls" \
           -s "widgets/popup-menu/menu-box-pause" \
           -c || return 1
@@ -33,7 +33,7 @@ if ! declare -F __gs_{{ game.cmd_name }}_controls &>/dev/null; then
         # Want to close the textbox on escape
         __gs_event subscribe $scene pause "__gs_event raise gstb-close-$scene"
       ;;
-      _render_) __gs_textbox render $scene ;;
+      _render_) __gs_textbox render $scene c ;;
       _close_)
         __gs_textbox destroy $scene || return 1
       ;&

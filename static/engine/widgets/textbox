@@ -14,13 +14,14 @@ __gs_textbox() {
       shift 2
 
       local inputFile sprite
-      local scrollbar=false
+      local scrollbar=false padding=0
       local opt OPTIND OPTARG
-      while getopts ':f:bs:' opt; do
+      while getopts ':f:bs:p:' opt; do
         case $opt in
           b) scrollbar=true ;;
           f) inputFile="$OPTARG" ;;
           s) sprite="$OPTARG" ;;
+          p) padding="$OPTARG" ;;
           *) ((OPTIND--)); break ;;
         esac
       done
@@ -28,9 +29,16 @@ __gs_textbox() {
 
       # Need at least a text file provided
       [[ -z "${inputFile}" ]] && {
-        __gs_errormsg "$FUNCNAME: expects -f inputFile at init"
+        __gs_errormsg "Expects -f inputFile at init"
         return 1
       }
+
+      # Padding must be int >= 0
+      [[ ! "$padding" =~ ^[0-9]+$ ]] && {
+        __gs_errormsg "Expects padding to be a non-negative integer"
+        return 2
+      }
+      padding=$(( 10#$padding )) # just in case
 
       $FUNCNAME find-file "$id" "$inputFile" || {
         __gs_errormsg "Could not find file from \"$inputFile\""
@@ -58,11 +66,49 @@ __gs_textbox() {
         for line in "${lines[@]}"; do
           (( ${#line} > w )) && w=${#line}
         done
+
+        # Adjust for padding
+        (( h += 2 * padding ))
+        (( w += 2 * padding ))
+        $scrollbar && (( w += GSW_TEXTBOX_SCROLLBAR_PADDING ))
+
         __gs_node init textbox "$id" -i -w "$w" -h "$h" "$@" || return 2
       fi
 
+      # Pre-calculate text offsets for if text is printed centered
+      declare -ga "GSW_TEXTBOX_OFFSETS_$varId"
+      local -n offsets="GSW_TEXTBOX_OFFSETS_$varId"
+      offsets=()
+
+      local printW=$(( GSN_WIDTH["$id"] - 2 * padding ))
+      $scrollbar && ((printW-=GSW_TEXTBOX_SCROLLBAR_PADDING))
+
+      local x0=0 y0=0 x y=0
+      local idx line lineW
+
+      for idx in "${!lines[@]}"; do
+        line="${lines[idx]}"
+
+        # Even out leading spaces for centered lines
+        local leading="${line%%[! ]*}"
+        local trailing="${line##*[! ]}"
+
+        ((
+          lineW=${#line},
+          ${#leading} > ${#trailing} && (lineW += ${#leading} - ${#trailing}),
+          lineW > printW && (lineW = $printW)
+        ))
+
+        x="c"
+        __gs_term_resolve_center "$lineW" 1 "$printW" 1 || return 1
+        (( x < 0 && (x = 0) ))
+        offsets[idx]=$x
+      done
+
       # Set GSW vars
       GSW_TEXTBOX_SCROLLBAR["$id"]="$scrollbar"
+      GSW_TEXTBOX_SCROLLBAR_OFFSET["$id"]=0
+      GSW_TEXTBOX_PADDING["$id"]="$padding"
 
       # Bind q to exit textbox if not overwriting
       __gs_keyboard bind 'q' "gstb-quit-$id" 'nooverwrite' || {
@@ -74,7 +120,10 @@ __gs_textbox() {
     _destroy_)
       unset \
         'GSW_TEXTBOX_SCROLLBAR["$id"]' \
-        "GSW_TEXTBOX_CONTENT_$varId"
+        'GSW_TEXTBOX_SCROLLBAR_OFFSET["$id"]' \
+        'GSW_TEXTBOX_PADDING["$id"]' \
+        "GSW_TEXTBOX_CONTENT_$varId" \
+        "GSW_TEXTBOX_OFFSETS_$varId"
       __gs_keyboard unbind 'q' "gstb-quit-$id"
       __gs_node destroy "$id"
     ;;
@@ -89,22 +138,95 @@ __gs_textbox() {
       [[ -f "$file" ]]
     ;;
     _render_)
-      #TODO: view of text, scrollbar, only show scrollbar if height less than lines
-      #TODO: mouse scroll?
-      # https://stackoverflow.com/questions/16366795/how-to-calculate-the-size-of-scroll-bar-thumb/22710156#22710156
       # Only draws background sprite if it exists
       __gs_frame draw "$id" || return 1
 
       # Print designated text to screen
       local -n lines="GSW_TEXTBOX_CONTENT_$varId"
-      local idx=1
-      local h="${GSN_HEIGHT["$id"]}" w="${GSN_WIDTH["$id"]}"
-      local x0="${GSN_X0["$id"]}" y0="${GSN_Y0["$id"]}"
-      for line in "${lines[@]}"; do
-        (( h > idx )) || break
-        __gs_text $x0 $(( y0 + idx )) "${line:0:$(( w - 1 ))}"
-        ((idx++))
+      local -n offsets="GSW_TEXTBOX_OFFSETS_$varId"
+      local centerX="${3:-0}" centerY="${4:-0}"
+
+      # Printable area, accounting for padding
+      local padding=${GSW_TEXTBOX_PADDING["$id"]}
+      local scrollbar="${GSW_TEXTBOX_SCROLLBAR["$id"]:-false}" # :-false for safety
+      local printW printH x0 y0
+      ((
+        printW = GSN_WIDTH["$id"] - 2 * padding,
+        printH = GSN_HEIGHT["$id"] - 2 * padding,
+        x0 = GSN_X0["$id"]+padding,
+        y0 = GSN_Y0["$id"]+padding
+      ))
+
+      $scrollbar && (( printW -= GSW_TEXTBOX_SCROLLBAR_PADDING ))
+      (( printW > 0 && (printH > 0) )) || {
+        __gs_errormsg "Over-padded textbox"
+        return 1
+      }
+
+      # Determine number of visible lines
+      local total=${#lines[@]}
+      local count=$total
+      (( count > printH )) && count=$printH
+      (( count > 0 )) || return 0
+
+      local maxScroll=$(( total - count ))
+      local scrollOffset=${GSW_TEXTBOX_SCROLLBAR_OFFSET["$id"]}
+      (( scrollOffset < 0 )) && scrollOffset=0
+      (( scrollOffset > maxScroll )) && scrollOffset=$maxScroll
+
+      GSW_TEXTBOX_SCROLLBAR_OFFSET["$id"]=$scrollOffset
+
+      # Center vertically
+      local x=$x0 y=$y0
+      if [[ "$centerY" == "c" ]] && (( count < printH )); then
+        y="c"
+        __gs_term_resolve_center "$printW" "$count" "$printW" "$printH" || return 1
+        (( y > y0 + printH - count && (y = y0 + printH - count) ))
+      fi
+      local yStart=$y
+
+      # Render visible lines
+      local row idx line
+      for (( row=0; row<count; row++ )); do
+        idx=$(( scrollOffset + row ))
+
+        # Retrieve line
+        line="${lines[idx]}"
+        [[ -z "$line" ]] && continue
+        line="${line:0:printW}"
+
+        x=$x0
+        [[ "$centerX" == c ]] && (( x += offsets[idx] ))
+        y=$(( yStart + row ))
+
+        __gs_text $x $y "$line" || return 1
       done
+
+      # Draw scrollbar if enabled
+      if $scrollbar && (( maxScroll > 0 )); then
+        # https://stackoverflow.com/a/22710321 is source for thumbH calculation
+        #   (although it's str8forward... could've derived from base principles)
+        local barX barH thumbH thumbY
+        ((
+          barX = x0 + printW,
+          barH = printH,
+          thumbH = barH * count / total,
+          thumbH < 1 && (thumbH = 1),
+          thumbY = scrollOffset * (barH - thumbH) / maxScroll
+        ))
+
+        # Print bar to frame
+        local row char
+        for (( row=0; row<barH; row++ )); do
+          if (( row >= thumbY && row < thumbY + thumbH )); then
+            char="┃"
+          else
+            char="│"
+          fi
+          __gs_text "$barX" "$(( yStart + row ))" "$char" || return 1
+        done
+      fi
+
       return 0
     ;;
     #TODO: move scrollbar on directional input if it exists
@@ -114,6 +236,9 @@ __gs_textbox() {
     ;;
     _setup_)
       declare -gA GSW_TEXTBOX_SCROLLBAR=()
+      declare -gA GSW_TEXTBOX_SCROLLBAR_OFFSET=()
+      declare -gA GSW_TEXTBOX_PADDING=()
+      GSW_TEXTBOX_SCROLLBAR_PADDING=2
     ;;
     *) __gs_node "$@" ;;
   esac

@@ -36,11 +36,14 @@
 ##   __gs_winch_handler - exit term by setting GS_EXIT on winch signal
 ##                        trapped to WINCH at term init runtime
 ##                        leaves room for possible future resize handling
-##   __gs_term_resolve_center WIDTH HEIGHT
+##   __gs_term_resolve_center WIDTH HEIGHT [BOX-W BOX-H]
 ##     resolve equations for x and y given WIDTH and HEIGHT of object being centered
 ##     expects x and y set in environment where called, and resolves 'c' to center given
 ##       offsets introduced by the provided WIDTH and HEIGHT
 ##     if centering on odd w/h, goes for best effort based on what looks "right"
+##     by default, centers to COLUMNS width and LINES height
+##     if BOX-W and BOX-H are specified, looks for x0/y0 in env and centers relative to
+##       WIDTH and HEIGHT within BOX-W and BOX-H
 ##
 ## Author: Daniel Tucker <github.com/Vision940>
 ##
@@ -294,19 +297,46 @@ __gs_winch_handler() {
 }
 
 __gs_term_resolve_center() {
+  # Width and height of thing to center
   local w="$1" h="$2"
+  # Width and height of actual area to center in
+  local boxW="${3:-$COLUMNS}" boxH="${4:-$LINES}"
+  # Start x and y of box (used if not COLUMNS and LINES)
+  local boxX=0 boxY=0
   __gs_required_args w h x y || return 2
 
+  # Use local x0/y0 if specified when centering in sub-box
+  [[ -n "${3:-}" ]] && boxX="${x0:-0}"
+  [[ -n "${4:-}" ]] && boxY="${y0:-0}"
+
   # Use c as center position and resolve equation inputs
-  if [[ "$x" =~ "c" ]]; then
-    local xOffset=$(( w / 2 + w % 2 ))
-    local xCenter=$(( COLUMNS / 2 - xOffset ))
-    __gs_calc -ir x "${x//c/$xCenter}" || return 1
+  if [[ "$x" == *c* ]]; then
+    local xHalfReal xHalfBox xCenter
+    ((
+      xHalfReal=w/2+w%2,
+      xHalfBox=boxW/2,
+      xCenter=boxX+xHalfBox-xHalfReal
+    )) # true center (boxX + boxW/2) - width offset (w/2+w%2)
+
+    if [[ "$x" == "c" ]]; then
+      x=$xCenter
+    else
+      __gs_calc -ir x "${x//c/$xCenter}" || return 1
+    fi
   fi
-  if [[ "$y" =~ "c" ]]; then
-    local yOffset=$(( h / 2 - h % 2 ))
-    local yCenter=$(( LINES / 2 - yOffset ))
-    __gs_calc -ir y "${y//c/$yCenter}" || return 1
+  if [[ "$y" == *c* ]]; then
+    local yHalfReal yHalfBox yCenter
+    ((
+      yHalfReal=h/2-h%2,
+      yHalfBox=boxH/2,
+      yCenter=boxY+yHalfBox-yHalfReal
+    )) # true center (boxY + boxH/2) - height offset (h/2-h%2)
+
+    if [[ "$y" == "c" ]]; then
+      y=$yCenter
+    else
+      __gs_calc -ir y "${y//c/$yCenter}" || return 1
+    fi
   fi
 
   return 0

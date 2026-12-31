@@ -10,7 +10,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 
 - Controls scene template called from pause menu button.
 - Unbinding keybinds is possible, optionally specifying event to unbind.
-- Textbox widget made stable and implemented, though still early. Text is printable without scrolling.
+- Textbox widget made stable and implemented, though still early. Text is printable without scrolling, but with scrollbar!
 - Four separate methods of tracking time across game runtimes.
 - Performance tracking, including timer support and fps / average fps implementations.
 - Games will now automatically pause when focus is lost by default.
