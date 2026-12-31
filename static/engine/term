@@ -25,8 +25,13 @@
 ##     best-effort support for pointer control in game sessions
 ##     relies on mouse support
 ##     actions:
-##       set [TYPE] - sets pointer to TYPE or resets pointer
 ##       init - sets up env for pointer function
+##       set [TYPE] - sets pointer to TYPE or resets pointer
+##       request [TYPE] - queues set of TYPE for next frame draw
+##                        this is so nodes/games can all say what they want and highest
+##                          precedence wins on next frame
+##       update - act upon requests and unset request tracking variable
+##                called from frame print
 ##       demo [TYPE|list|reset] - runs brief demo in subshell
 ##                                can be passed TYPE to just demo pointer TYPE
 ##                                lists types when passed list
@@ -232,6 +237,12 @@ __gs_pointer() {
         GS_TERM_POINTER_X11=true
       fi
     ;;
+    _request_)
+      # This is what nodes/games that want to change the pointer should call
+      # This will queue their request for the next frame draw
+      #   (unless something else overwrites it)
+      GS_TERM_POINTER_REQ="${2-}"
+    ;;
     _set_)
       # We don't care one bit if mouse is disabled
       ${GS_MOUSE_ENABLED:-false} || return 0
@@ -275,6 +286,10 @@ __gs_pointer() {
       printf -v seq '\e]22;%s\a' "$termShape"
       __gs_term_esc_passthrough "$seq" || return 1
       GS_TERM_POINTER="$shape"
+    ;;
+    _update_)
+      $FUNCNAME set "${GS_TERM_POINTER_REQ:-}"
+      unset GS_TERM_POINTER_REQ
     ;;
   esac
 }

@@ -110,6 +110,7 @@ __gs_perf() {
       [[ "$fps" =~ ^[1-9][0-9]*$ ]] || return 2
       GSP_MAX_FPS="$fps"
       [[ "$GSP_CLOCK" != "seconds" ]] && GSP_RENDER_INTERVAL_US=$(( 1000000 / GSP_MAX_FPS ))
+      __gs_debugmsg "Set max FPS to $fps" 2
       return 0
     ;;
     _setup_)

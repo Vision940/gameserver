@@ -38,9 +38,14 @@ __gs_button_manager() {
         GSW_BTNMAN["$id"]+="$btnId"
         ((idx++))
       done
+
+      # Reset last mouse pos on button add
+      unset 'GSW_BTNMAN_LAST_MOUSE["$id"]'
+      return 0
     ;;
     _click-mouse_)
       # Only click button if mouse is in pos
+      $FUNCNAME update-selected "$id"
       __gs_node contains-point -m "${GSW_BTNMAN_SEL[$id]}" || return 0
     ;&
     _click_)
@@ -53,12 +58,14 @@ __gs_button_manager() {
     _destroy_)
       unset \
         'GSW_BTNMAN["$id"]' \
-        'GSW_BTNMAN_SEL["$id"]'
+        'GSW_BTNMAN_SEL["$id"]' \
+        'GSW_BTNMAN_LAST_MOUSE["$id"]'
       __gs_node destroy "$id"
     ;;
     _init_)
       GSW_BTNMAN["$id"]=""
       GSW_BTNMAN_SEL["$id"]=""
+      GSW_BTNMAN_LAST_MOUSE["$id"]=""
       __gs_debugmsg "Created button manager for \"$id\"" 2
     ;;
     _next-btn_)
@@ -95,6 +102,9 @@ __gs_button_manager() {
       return 0
     ;;
     _render_)
+      # Update selected button from mouse pos before render
+      __gs_button_manager update-selected "$id"
+
       # Render each button
       local btn arg
       while IFS= read -r btn; do
@@ -112,7 +122,6 @@ __gs_button_manager() {
 
       # Optionally support mouse
       $GS_MOUSE_ENABLED && {
-        __gs_event subscribe "$id" mouse-move "__gs_button_manager update-selected '$id'"
         __gs_event subscribe "$id" mouse-left-down "__gs_button_manager click-mouse '$id'"
       }
 
@@ -121,6 +130,8 @@ __gs_button_manager() {
     _update-selected_)
       # Check for mouse capability
       $GS_MOUSE_ENABLED || return 0
+
+      [[ "${GSW_BTNMAN_LAST_MOUSE["$id"]}" == "$GS_MOUSE_POS" ]] && return 0
 
       # Only update when not dragging
       __gs_mouse_sgr drag-btn && return 0
@@ -141,6 +152,7 @@ __gs_button_manager() {
 
       # Set global var
       GSW_BTNMAN_SEL["$id"]="$sel"
+      GSW_BTNMAN_LAST_MOUSE["$id"]="$GS_MOUSE_POS"
     ;;
   esac
 }
@@ -214,6 +226,10 @@ __gs_button() {
       # Draw self
       __gs_frame draw "$id" || return 1
 
+      # Pointer should be "pointer" if over a button
+      $GS_MOUSE_ENABLED && [[ -n "${GSN_VISIBLE["$id"]}" ]] &&
+        __gs_node contains-point -m "$id" && __gs_pointer request pointer
+
       # If no label or invisible, our work here is done
       [[ -n "$label" ]] || return 0
       [[ -n "${GSN_VISIBLE["$id"]}" ]] || return 0
@@ -228,6 +244,7 @@ __gs_button() {
       declare -gA GSW_BUTTON_EVENT=()
       declare -gA GSW_BTNMAN=()
       declare -gA GSW_BTNMAN_SEL=()
+      declare -gA GSW_BTNMAN_LAST_MOUSE=()
     ;;
     *) __gs_node "$@" ;;
   esac

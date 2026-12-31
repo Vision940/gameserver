@@ -137,6 +137,8 @@ __gs_frame() {
       fi
       tput esu
 
+      $GS_MOUSE_ENABLED && __gs_pointer update
+
       # Count frame towards fps tracking
       __gs_perf count-frame
       return 0

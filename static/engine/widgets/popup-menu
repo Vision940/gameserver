@@ -2,6 +2,7 @@
 
 #TODO: docs
 # Popup menu should generally be handled by a complete scene but probably doesn't have to now
+# Really just a wrapper around a button manager with a sprite to overlay the buttons on
 
 __gs_popup_menu() {
   local action="$1" id="$2"
@@ -13,6 +14,7 @@ __gs_popup_menu() {
       __gs_node init popup_menu "$id" -s "widgets/popup-menu/menu-box-${id}" "$@" || return 2
       shift "$(( REPLY - 2 ))"
 
+      #TODO: X/Y offset args and maybe a vertical layout arg
       local label="Menu"
       local opt OPTIND OPTARG
       while getopts ':l:' opt; do
@@ -36,8 +38,7 @@ __gs_popup_menu() {
       __gs_button_manager init "$id"
 
       # Define buttons in manager
-      #TODO: Configurable x offset
-      local suffix=":$(( x0 + 3 )):0:widgets/button/button-thin"
+      local suffix=":0:0:widgets/button/button-thin"
       __gs_button_manager add-buttons "$id" "${@/%/$suffix}" || {
         __gs_errormsg "Could not init button manager"
         return 1
@@ -45,32 +46,29 @@ __gs_popup_menu() {
 
       GSW_POPUP_LABEL["$id"]="$label"
 
-      # Change y0 for each button in menu after init
-      local idx=0 y sprHeight
+      # Change x0/y0 for each button in menu after init
+      local btn x y=$(( y0 + 3 ))
       while IFS= read -r btn; do
-        [[ -z $btn ]] && continue
-        #TODO: fix this -- probably need to check height of next-frame then reset state
-        #FIXME soon this is bad
-        local buttonSpr="${GS_CACHE}/assets/sprites/${GSN_SPRITE["$btn"]}.rawspr"
-        __gs_sprite id-from-file "$buttonSpr"
-        sprHeight="${GSS_ROWS["$REPLY"]}"
-        y=$(( y0 + 3 + idx * (sprHeight + 1) ))
-
+        [[ -z "$btn" ]] && continue
+        x="c"
+        __gs_term_resolve_center "${GSN_WIDTH[$btn]}" "${GSN_HEIGHT[$btn]}" "$w" "$h" || return 1
+        GSN_X0["$btn"]=$x
         GSN_Y0["$btn"]=$y
+        (( y += GSN_HEIGHT["$btn"] + 1 ))
         ((idx++))
       done <<<"${GSW_BTNMAN["$id"]// /$'\n'}"
     ;;
     _destroy_)
       unset 'GSW_POPUP_LABEL["$id"]'
-      __gs_node destroy "$id"
+
+      # Button manager cleanup calls destroy on id
+      __gs_button_manager destroy "$id"
     ;;
     _render_)
       __gs_frame draw "$id" || return 1
 
-      local label="${GSW_POPUP_LABEL["$id"]}"
-      local x0=${GSN_X0["$id"]} y0=${GSN_Y0["$id"]} w=${GSN_WIDTH["$id"]}
-      local labelLen="${#label}"
-      __gs_text "$(( x0 + w / 2 - labelLen / 2 ))" "$(( y0 + 1 ))" "$label"
+      local label="${GSW_POPUP_LABEL["$id"]}" y0=${GSN_Y0["$id"]}
+      __gs_text "c" "$(( y0 + 1 ))" "$label"
 
       __gs_button_manager render "$id"
     ;;
