@@ -51,11 +51,10 @@ __gs_popup_menu() {
       while IFS= read -r btn; do
         [[ -z "$btn" ]] && continue
         x="c"
-        __gs_term_resolve_center "${GSN_WIDTH[$btn]}" "${GSN_HEIGHT[$btn]}" "$w" "$h" || return 1
+        __gs_term_resolve_center "${GSN_WIDTH["$btn"]}" 0 "$w" || return 1
         GSN_X0["$btn"]=$x
         GSN_Y0["$btn"]=$y
         (( y += GSN_HEIGHT["$btn"] + 1 ))
-        ((idx++))
       done <<<"${GSW_BTNMAN["$id"]// /$'\n'}"
     ;;
     _destroy_)
@@ -67,8 +66,13 @@ __gs_popup_menu() {
     _render_)
       __gs_frame draw "$id" || return 1
 
-      local label="${GSW_POPUP_LABEL["$id"]}" y0=${GSN_Y0["$id"]}
-      __gs_text "c" "$(( y0 + 1 ))" "$label"
+      local label="${GSW_POPUP_LABEL["$id"]}"
+      local x0="${GSN_X0["$id"]}" y0="${GSN_Y0["$id"]}"
+      local w="${GSN_WIDTH["$id"]}"
+
+      local x="c" y=$(( y0 + 1 ))
+      __gs_term_resolve_center "${#label}" 0 "$w" || return 1
+      __gs_text "$x" "$y" "$label" || return 1
 
       __gs_button_manager render "$id"
     ;;

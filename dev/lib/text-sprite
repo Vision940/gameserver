@@ -54,7 +54,7 @@ _readSprTxtOpts() {
         ;;
       esac
     elif [[ -n "$text" ]]; then
-      echo "WARN: ignoring \"$text\" in $file"
+      echo "WARN: ignoring ${text@Q} in $file"
     fi
   done < "$file"
 }

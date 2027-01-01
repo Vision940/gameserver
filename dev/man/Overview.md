@@ -51,3 +51,28 @@ All games using the Vision Engine are also expected to use the latest intro vers
 
 Fatal errors are reserved for client/game runtime startup. Most Vision Engine game errors are fatal in general, but the fatal option to `__gs_errormsg` is only really used in startup error messages.
 
+Sprite source `.txt` files are generally expected to have an even number of lines (unless an odd number is absolutely necessary). See the note at line 40 of `dev/lib/sprite-to-bmp` for more information.
+
+## Style Guide
+
+These are the arbitrary rules with which the server was developed. It doesn't mean all the server code follows them, as developer taste and knowledge has changed throughout engine dev.
+
+On a more personal note, I am sorry for some of these. I just like it like this.
+
+- Associative array indexing should be quoted to emphasize the nature of the array.
+- Filenames in logs should be printed with ${file@Q} syntax.
+- If statements with a single condition and logic branch should use the `x && {` syntax instead of `if x; then`. Prefer `[[ y =~ z ]] || {` over `[[ ! y =~ z ]] && {`.
+- Functions calling themselves should use `$FUNCNAME`.
+- Prefer setting variables to `true` or `false` and running `$var &&` over setting to a string and testing `[[ -n "$var" ]]`.
+- Explicit `return 0` if last command in function could return non-zero.
+- Comments should start with a capital letter unless inline.
+- Functions snake case, globals screaming snake case, local vars camel case (or just all lower).
+
+More basic/typical bash style below.
+
+- Only fork to external commands if absolutely necessary.
+- Two space tabs with `expandtab` unless editing `lib/` code with a different convention or doing a heredoc.
+- Quote strings, even if unnecessary. It's idiomatic.
+- Use "math time" for comparison. NEVER `-gt` or anything like it.
+- Always double bracket `test` syntax, also idiomatic.
+

@@ -48,7 +48,7 @@ __gs_cache() {
         unset GS_CACHE
         return 1
       }
-      command mkdir -p "$GS_CACHE"
+      command mkdir -p "$GS_CACHE" || return 1
       command chmod 700 "$GS_CACHE" 2>/dev/null # nothing sensitive is actually saved here
 
       return 0

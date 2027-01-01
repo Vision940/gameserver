@@ -61,8 +61,12 @@ print_half_blocks() {
               next_ansi+="38;2;${color4[0]};${color4[1]};${color4[2]};"
             fi
 
-            _get_next_char "$sprTxtFile" "$y" "$x"
-            local char="$REPLY"
+            # Only want text chars if not a half-bottom row
+            local char="▄"
+            if (( y + 1 < bitmap_height )); then
+              _get_next_char "$sprTxtFile" "$y" "$x"
+              char="$REPLY"
+            fi
 
             local suffix=""
             local prefix="${ansi:+"esc[${ansi%;}m"}"

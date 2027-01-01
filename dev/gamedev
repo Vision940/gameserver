@@ -28,15 +28,15 @@ gamedev() {
 
       local textfile="${file%.ascii}.txt"
       [[ "$file" =~ ".ascii"$ ]] || {
-        echo ERROR: File \"$file\" not *.ascii 1>&2
+        echo ERROR: File ${file@Q} not *.ascii 1>&2
         return 1
       }
       [[ -f "$file" ]] || {
-        echo ERROR: File \"$file\" does not exist 1>&2
+        echo ERROR: File ${file@Q} does not exist 1>&2
         return 1
       }
       [[ -f "$textfile" ]] && {
-        echo ERROR: Text file \"$textfile\" already exists 1>&2
+        echo ERROR: Text file ${textfile@Q} already exists 1>&2
         return 1
       }
       touch "$textfile"
@@ -57,7 +57,7 @@ gamedev() {
         echo ${bg// /$background} >> "$textfile"
         echo "${text//[^ ]/$ascii}" >> "$textfile"
       done < "$file"
-      echo Created \"$textfile\" from \"$file\"
+      echo Created ${textfile@Q} from ${file@Q}
       return 0
     ;;
   esac

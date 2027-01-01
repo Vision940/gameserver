@@ -83,9 +83,12 @@ __gs_frame() {
       local rows=${GSS_ROWS["$sprId"]}
       local width=${GSS_WIDTH["$sprId"]}
 
+      local fullRows=$rows
+      ${GSS_ODD_BOTTOM["$sprId"]:-false} && ((fullRows--))
+
       if [[ "${GSB_LOADED[blit]:-false}" == "true" ]]; then
         builtin blit GS_FRAME_CELLS GSS_CELL GSS_COLS \
-          "$sprId" "$x0" "$y0" "$width" "$rows" "$COLUMNS" \
+          "$sprId" "$x0" "$y0" "$width" "$fullRows" "$COLUMNS" \
           "$GS_X_START" "$GS_X_END" "$GS_Y_START" "$GS_Y_END" || return 1
       else
         # Don't even start with sprites out of bounds
@@ -94,12 +97,12 @@ __gs_frame() {
            y0 >= GS_Y_END ||
            y0 + rows <= GS_Y_START )) && return 0
 
-        local rowStart=0 rowEnd=$rows
+        local rowStart=0 rowEnd=$fullRows
         local colStart=0 colEnd=$(( GS_X_END - x0 ))
 
         # Clip sprite to bounds
         (( y0 < GS_Y_START )) && rowStart=$(( GS_Y_START - y0 ))
-        (( y0 + rows > GS_Y_END )) && rowEnd=$(( GS_Y_END - y0 ))
+        (( y0 + fullRows > GS_Y_END )) && rowEnd=$(( GS_Y_END - y0 ))
         (( x0 < GS_X_START )) && colStart=$(( GS_X_START - x0 ))
 
         local base idx row col cols y cell
@@ -111,7 +114,7 @@ __gs_frame() {
           (( cols > colEnd )) && cols=$colEnd
 
           for (( col=colStart; col<cols; col++ )); do
-            cell=${GSS_CELL["$sprId:$row:$col"]}
+            cell="${GSS_CELL["$sprId:$row:$col"]}"
             [[ -z $cell || $cell == ' ' ]] && continue
             idx=$(( base + col ))
             [[ ${GS_FRAME_CELLS[idx]} == "$cell" ]] && continue
@@ -121,6 +124,62 @@ __gs_frame() {
       fi
 
       GS_FRAME_DIRTY=true
+
+      # Blit in final half-row if present
+      # Prevents breaking fg ansi below final half row
+      # Have to re-local everything in case builtin path was taken
+      (( fullRows < rows )) || return 0
+
+      local row=$(( rows - 1 ))
+      local y=$(( y0 + row ))
+
+      # Enforce bounds
+      (( y >= GS_Y_START && y < GS_Y_END )) || return 0
+
+      local colStart=0
+      local colEnd=${GSS_COLS["$sprId:$row"]}
+
+      # Clip to bounds
+      (( x0 < GS_X_START )) && colStart=$(( GS_X_START - x0 ))
+      (( colEnd > GS_X_END - x0 )) && colEnd=$(( GS_X_END - x0 ))
+
+      local base=$(( y * COLUMNS + x0 ))
+      local col cell idx
+      for (( col=colStart; col<colEnd; col++ )); do
+        cell="${GSS_CELL["$sprId:$row:$col"]}"
+        [[ -z "$cell" || "$cell" == ' ' ]] && continue
+        idx=$(( base + col ))
+        $FUNCNAME edit-bg "$idx" "$cell" || return 1
+      done
+
+      return 0
+    ;;
+    _edit-bg_)
+      local idx="$2" src="$3"
+      local dest="${GS_FRAME_CELLS[idx]}"
+
+      local esc=$'\e'
+      local bgRegex='(48;2;[0-9]+;[0-9]+;[0-9]+)'
+
+      # We only accept half-row cells from odd bottom sprites
+      [[ "$src" =~ ^${esc}\[${bgRegex}m▄(${esc}\[0m)?$ ]] || {
+        GS_FRAME_CELLS[idx]="$src"
+        __gs_warnmsg "Call to edit-bg with full row cell: \"$src\""
+        return 0
+      }
+      local bg="${BASH_REMATCH[1]}"
+
+      # Edit bg color of dest
+      if [[ "$dest" =~ $bgRegex ]]; then
+        local oldBg="${BASH_REMATCH[1]}"
+        GS_FRAME_CELLS[idx]="${dest//$oldBg/$bg}"
+      else
+        # Worst case, just throw a new ANSI at it
+        # This shouldn't happen, as all cells in frame have a fg/bg ANSI code
+        GS_FRAME_CELLS[idx]="${esc}[${bg}m$dest"
+      fi
+
+      return 0
     ;;
     _print_)
       # Render fps on top of frame

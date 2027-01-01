@@ -4,6 +4,7 @@
 # with the given palette.
 #
 # Updated by Daniel Tucker to support transparent cells where sprite has a space
+#   and to get the width based on the longest row.
 #
 # Author: Dave Eddy <dave@daveeddy.com>
 # Date: July 29, 2025
@@ -36,8 +37,21 @@ fatal() {
 make-bmp() {
 	local SPRITE
 	mapfile -t SPRITE
+	# This is where we can get a sprite that has a half-empty bottom row.
+	# Half-transparent cells are permitted only on the bottom row, and
+	#   are only able to be generated if the txt source has an odd number
+	#   of lines.
+	# Note that engine collision will count the transparent half-cell at
+	#   the bottom of the sprite as part of the sprite. Most sprites should
+	#   probably have an even number of lines in their source, but certain
+	#   alignment just looks better with the odd numbering (e.g. pause menu box).
+	# Odd line number sprites will also cause engine slowdown due to the
+	#   additional processing required to blit half a cell onto the frame.
 
-	local width=${#SPRITE[0]}
+	local width=0 row
+	for row in "${SPRITE[@]}"; do
+		(( ${#row} > width )) && width=${#row}
+	done
 	local height=${#SPRITE[@]}
 
 	bmp-header "$width" "$height"

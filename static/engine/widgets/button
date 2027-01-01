@@ -11,8 +11,11 @@ __gs_button_manager() {
       shift 2
       (($#)) || return 2
 
-      local idx=${#GSW_BTNMAN["$id"]}
-      local btnMan def label event extra
+      local spaces="${GSW_BTNMAN["$id"]//[! ]/}"
+      local idx=${#spaces}
+      [[ -n "${GSW_BTNMAN["$id"]}" ]] && ((idx++))
+
+      local def label event extra x y btnId
       for def in "$@"; do
         # def var should be "label:event:x:y[:spr]"
         IFS=':' read -r label event x y extra <<<"$def"

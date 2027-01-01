@@ -16,6 +16,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 - Games will now automatically pause when focus is lost by default.
 - Games can change pointer type and terminal title during runtime (where supported).
 - Button widgets now show "pointer" pointer on hover where supported (kitty, ghostty, etc).
+- Explicit, though discouraged, support for sprites with odd number of lines in source text file. This was already possible, but would have subtly messed up the frame in the blit process.
 
 ### Changed
 

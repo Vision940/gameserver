@@ -6,6 +6,14 @@
 # __gs_sprite manages caching, setup, cleanup, next-frame processing
 # drawing moved to gs_frame
 # note that find-file prefers spr so if looking for rawspr ensure suffix is there
+#
+# Notes on __gs_text:
+# Provides runtime "dynamic" plain text support. nothing fancy.
+# for styled static text, we have ascii sprites / asciiopts. could support fonts at some point (or even more than just bold).
+# for styled dynamic text, there is currently no support.
+#   could change asciiopts to apply to non-ascii cells in sprite gen and perpetuate that style when drawing dynamic text.
+# This extends to widgets that use it, like popups/buttons/textboxes
+#
 
 __gs_sprite() {
   local action="$1"
@@ -39,7 +47,7 @@ __gs_sprite() {
 
       # Find file based on input
       $FUNCNAME find-file "$file" || {
-        __gs_errormsg "Could not find file from \"$file\""
+        __gs_errormsg "Could not find file from ${file@Q}"
         return 1
       }
       file="$REPLY"
@@ -166,6 +174,7 @@ __gs_sprite() {
       declare -ga GSS_RAWSPRS=()
       declare -ga GSS_SPRS=()
       declare -gA GSS_FRAMES=()
+      declare -gA GSS_ODD_BOTTOM=() # heh
     ;;
   esac
 }
@@ -237,18 +246,18 @@ __gs_sprite_parser() {
       local file="$2"
 
       [[ "$file" =~ ".spr"$ ]] || {
-        __gs_errormsg "Sprite file \"$file\" to parse-spr is not a .spr file"
+        __gs_errormsg "Sprite file ${file@Q} to parse-spr is not a .spr file"
         return 1
       }
       [[ -f "$file" ]] || {
-        __gs_errormsg "Sprite file \"$file\" not found in file cache"
+        __gs_errormsg "Sprite file ${file@Q} not found in file cache"
         return 1
       }
 
       __gs_sprite id-from-file "$file"
       local sprId="$REPLY"
       [[ " ${GSS_SPRS[@]} " =~ " $sprId " ]] && return 0
-      __gs_debugmsg "Caching sprite file \"$file\"" 3
+      __gs_debugmsg "Caching sprite file ${file@Q}" 3
 
       local text param val frames i
       local state="default" # This is ${GSN_STATE[$id]%:*}
@@ -306,11 +315,11 @@ __gs_sprite_parser() {
       local rawfile="$2"
 
       [[ "$rawfile" =~ ".rawspr"$ ]] || {
-        __gs_errormsg "Sprite file \"$rawfile\" to parse-rawspr is not a .rawspr file"
+        __gs_errormsg "Sprite file ${rawfile@Q} to parse-rawspr is not a .rawspr file"
         return 1
       }
       [[ -f "$rawfile" ]] || {
-        __gs_errormsg "Sprite file \"$rawfile\" not found in file cache"
+        __gs_errormsg "Sprite file ${rawfile@Q} not found in file cache"
         __gs_errormsg "Ensure file exists (make sprites?)"
         return 1
       }
@@ -318,7 +327,7 @@ __gs_sprite_parser() {
       __gs_sprite id-from-file "$rawfile"
       local sprId="$REPLY"
       [[ " ${GSS_RAWSPRS[@]} " =~ " $sprId " ]] && return 0
-      __gs_debugmsg "Caching raw sprite file \"$rawfile\"" 3
+      __gs_debugmsg "Caching raw sprite file ${rawfile@Q}" 3
 
       local text row=0 col maxw=0
       while IFS= read -r text; do
@@ -335,6 +344,27 @@ __gs_sprite_parser() {
       GSS_ROWS["$sprId"]=$row
       GSS_WIDTH["$sprId"]=$maxw
       GSS_RAWSPRS+=("$sprId")
+      GSS_ODD_BOTTOM["$sprId"]=false
+
+      # Does this sprite have an odd bottom? (txt source w/ odd # of lines)
+      if ((row)); then # ignores if 0
+        local lastRow=$(( row - 1 )) cell
+        for (( col=0; col<GSS_COLS["$sprId:$lastRow"]; col++ )); do
+          cell=${GSS_CELL["$sprId:$lastRow:$col"]}
+
+          # Half-transparent bottom row cells will only have bg sequence
+          # Cell char here is predictable with regex because half-blocks are forced
+          local e=$'\e'
+          [[ "$cell" =~ ^${e}\[48\;2\;[0-9]+\;[0-9]+\;[0-9]+m▄(${e}\[0m)?$ ]] && {
+            GSS_ODD_BOTTOM["$sprId"]=true
+            break
+          }
+        done
+      else
+        __gs_warnmsg "Raw sprite parsed with no rows: ${rawfile@Q}"
+      fi
+
+      return 0
     ;;
   esac
 }
@@ -350,17 +380,17 @@ __gs_text() {
   local light="${!lightVar:-$GS_DEFAULT_TEXT_LIGHT}"
 
   local opt OPTIND OPTARG
-  while getopts 'dl' opt; do
+  while getopts 'd:l:' opt; do
     case "$opt" in
-      d) [[ "$OPTARG" =~ ^[0-9]+";"[0-9]+";"[0-9]$ ]] &&  dark="$OPTARG" ;;
-      l) [[ "$OPTARG" =~ ^[0-9]+";"[0-9]+";"[0-9]$ ]] && light="$OPTARG" ;;
+      d) [[ "$OPTARG" =~ ^[0-9]+";"[0-9]+";"[0-9]+$ ]] &&  dark="$OPTARG" ;;
+      l) [[ "$OPTARG" =~ ^[0-9]+";"[0-9]+";"[0-9]+$ ]] && light="$OPTARG" ;;
     esac
   done
   shift $(( OPTIND - 1 ))
 
   local x="$1" y="$2" text="$3"
   local textLen="${#text}"
-  __gs_term_resolve_center $textLen 0
+  __gs_term_resolve_center $textLen 0 || return 1
 
   local reset=$'\x1b[0m'
   local ansi=""
