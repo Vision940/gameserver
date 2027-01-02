@@ -63,9 +63,11 @@ __gs_popup_menu() {
       # Button manager cleanup calls destroy on id
       __gs_button_manager destroy "$id"
     ;;
-    _render_)
+    _render_|_render-sprite_)
       __gs_frame draw "$id" || return 1
-
+      [[ "$action" == "render-sprite" ]] && return 0
+    ;&
+    _render-buttons_)
       local label="${GSW_POPUP_LABEL["$id"]}"
       local x0="${GSN_X0["$id"]}" y0="${GSN_Y0["$id"]}"
       local w="${GSN_WIDTH["$id"]}"

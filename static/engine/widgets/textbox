@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 
 #TODO: docs
+# A value ending in .5 for padding gets rounded down for all edges except the bottom,
+#   where it is rounded up
+# This provides support for clean padding odd bottom backing sprs
 
 __gs_textbox() {
   local action="$1" id="$2"
@@ -33,15 +36,17 @@ __gs_textbox() {
         return 1
       }
 
-      # Padding must be int >= 0
-      [[ ! "$padding" =~ ^[0-9]+$ ]] && {
-        __gs_errormsg "Expects padding to be a non-negative integer"
+      # Padding must be int >= 0, .5 permitted
+      [[ "$padding" =~ ^[0-9]+(\.5)?$ ]] || {
+        __gs_errormsg "Expects padding to be x or x.5 where int x >= 0"
         return 2
       }
-      padding=$(( 10#$padding )) # just in case
+      local paddingx2=$(( 2 * 10#${padding%%.*} )) # 10# is just in case
+      [[ "$padding" == *.5 ]] && ((paddingx2++))
+      padding=$(( paddingx2 / 2 ))
 
       $FUNCNAME find-file "$id" "$inputFile" || {
-        __gs_errormsg "Could not find file from \"$inputFile\""
+        __gs_errormsg "Could not find file from ${inputFile@Q}"
         return 1
       }
       local txtFile="$REPLY"
@@ -50,9 +55,13 @@ __gs_textbox() {
       declare -ga "GSW_TEXTBOX_CONTENT_$varId"
       local -n lines="GSW_TEXTBOX_CONTENT_$varId"
       mapfile -t lines < "$txtFile" || {
-        __gs_errormsg "Could not read file \"$txtFile\""
+        __gs_errormsg "Could not read file ${txtFile@Q}"
         return 1
       }
+      local idx
+      for idx in "${!lines[@]}"; do
+        lines[idx]="${lines[idx]//[[:cntrl:]]}"
+      done
 
       # Init textbox node
       if [[ -n "$sprite" ]]; then
@@ -68,7 +77,7 @@ __gs_textbox() {
         done
 
         # Adjust for padding
-        (( h += 2 * padding ))
+        (( h += paddingx2 ))
         (( w += 2 * padding ))
         $scrollbar && (( w += GSW_TEXTBOX_SCROLLBAR_PADDING ))
 
@@ -81,10 +90,16 @@ __gs_textbox() {
       offsets=()
 
       local printW=$(( GSN_WIDTH["$id"] - 2 * padding ))
-      $scrollbar && ((printW-=GSW_TEXTBOX_SCROLLBAR_PADDING))
+      local printH=$(( GSN_HEIGHT["$id"] - paddingx2 ))
+
+      $scrollbar && (( printW -= GSW_TEXTBOX_SCROLLBAR_PADDING ))
+      (( printW > 0 && printH > 0 )) || {
+        __gs_errormsg "Padding exceeds textbox for \"$id\""
+        return 1
+      }
 
       local x0=0 y0=0 x y=0
-      local idx line lineW
+      local line lineW
 
       for idx in "${!lines[@]}"; do
         line="${lines[idx]}"
@@ -103,12 +118,21 @@ __gs_textbox() {
         __gs_term_resolve_center "$lineW" 1 "$printW" 1 || return 1
         (( x < 0 && (x = 0) ))
         offsets[idx]=$x
+        lines[idx]="${line%$trailing}"
       done
+
+      # Determine scrollbar max
+      local scrollMax
+      ((
+        scrollMax = ${#lines[@]} - printH,
+        scrollMax < 0 && (scrollMax = 0)
+      ))
 
       # Set GSW vars
       GSW_TEXTBOX_SCROLLBAR["$id"]="$scrollbar"
       GSW_TEXTBOX_SCROLLBAR_OFFSET["$id"]=0
-      GSW_TEXTBOX_PADDING["$id"]="$padding"
+      GSW_TEXTBOX_SCROLLBAR_MAX["$id"]=$scrollMax
+      GSW_TEXTBOX_PADDING_X2["$id"]=$paddingx2
 
       # Bind q to exit textbox if not overwriting
       __gs_keyboard bind 'q' "gstb-quit-$id" 'nooverwrite' || {
@@ -121,7 +145,8 @@ __gs_textbox() {
       unset \
         'GSW_TEXTBOX_SCROLLBAR["$id"]' \
         'GSW_TEXTBOX_SCROLLBAR_OFFSET["$id"]' \
-        'GSW_TEXTBOX_PADDING["$id"]' \
+        'GSW_TEXTBOX_SCROLLBAR_MAX["$id"]' \
+        'GSW_TEXTBOX_PADDING_X2["$id"]' \
         "GSW_TEXTBOX_CONTENT_$varId" \
         "GSW_TEXTBOX_OFFSETS_$varId"
       __gs_keyboard unbind 'q' "gstb-quit-$id"
@@ -137,22 +162,25 @@ __gs_textbox() {
       REPLY="$file"
       [[ -f "$file" ]]
     ;;
-    _render_)
+    _render_|_render-sprite_)
       # Only draws background sprite if it exists
       __gs_frame draw "$id" || return 1
-
+      [[ "$action" == "render-sprite" ]] && return 0
+    ;&
+    _render-text_)
       # Print designated text to screen
       local -n lines="GSW_TEXTBOX_CONTENT_$varId"
       local -n offsets="GSW_TEXTBOX_OFFSETS_$varId"
       local centerX="${3:-0}" centerY="${4:-0}"
 
       # Printable area, accounting for padding
-      local padding=${GSW_TEXTBOX_PADDING["$id"]}
+      local paddingx2=${GSW_TEXTBOX_PADDING_X2["$id"]}
+      local padding=$(( paddingx2 / 2 ))
       local scrollbar="${GSW_TEXTBOX_SCROLLBAR["$id"]:-false}" # :-false for safety
       local printW printH x0 y0
       ((
         printW = GSN_WIDTH["$id"] - 2 * padding,
-        printH = GSN_HEIGHT["$id"] - 2 * padding,
+        printH = GSN_HEIGHT["$id"] - paddingx2,
         x0 = GSN_X0["$id"]+padding,
         y0 = GSN_Y0["$id"]+padding
       ))
@@ -169,10 +197,10 @@ __gs_textbox() {
       (( count > printH )) && count=$printH
       (( count > 0 )) || return 0
 
-      local maxScroll=$(( total - count ))
+      local scrollMax=${GSW_TEXTBOX_SCROLLBAR_MAX["$id"]}
       local scrollOffset=${GSW_TEXTBOX_SCROLLBAR_OFFSET["$id"]}
       (( scrollOffset < 0 )) && scrollOffset=0
-      (( scrollOffset > maxScroll )) && scrollOffset=$maxScroll
+      (( scrollOffset > scrollMax )) && scrollOffset=$scrollMax
 
       GSW_TEXTBOX_SCROLLBAR_OFFSET["$id"]=$scrollOffset
 
@@ -203,41 +231,101 @@ __gs_textbox() {
       done
 
       # Draw scrollbar if enabled
-      if $scrollbar && (( maxScroll > 0 )); then
+      if $scrollbar && (( scrollMax > 0 )); then
         # https://stackoverflow.com/a/22710321 is source for thumbH calculation
         #   (although it's str8forward... could've derived from base principles)
-        local barX barH thumbH thumbY
+        local barX barHx2 thumbHx2 thumbYx2 thumbEndx2
         ((
           barX = x0 + printW,
-          barH = printH,
-          thumbH = barH * count / total,
-          thumbH < 1 && (thumbH = 1),
-          thumbY = scrollOffset * (barH - thumbH) / maxScroll
+          barHx2 = 2 * printH + paddingx2 % 2,
+          thumbHx2 = barHx2 * count / total,
+          thumbHx2 < 2 && (thumbHx2 = 2),
+          thumbHx2 >= barHx2 && (thumbHx2 = barHx2 - 1),
+          thumbYx2 = scrollOffset * (barHx2 - thumbHx2) / scrollMax,
+          thumbEndx2 = thumbYx2 + thumbHx2
         ))
 
         # Print bar to frame
-        local row char
-        for (( row=0; row<barH; row++ )); do
-          if (( row >= thumbY && row < thumbY + thumbH )); then
+        local row char half upper lower
+        for (( row=0; row*2<barHx2; row++ )); do
+          ((
+            half = row * 2,
+            upper = half >= thumbYx2 && half < thumbEndx2,
+            lower = half+1 >= thumbYx2 && half+1 < thumbEndx2
+          ))
+
+          if (( half + 1 == barHx2 )); then
+            # .5-padded half scrollbar at bottom
+            ((upper)) && char="╹" || char="╵"
+          elif (( upper && lower )); then
             char="┃"
+          elif ((upper)); then
+            char="╿"
+          elif ((lower)); then
+            char="╽"
           else
             char="│"
           fi
-          __gs_text "$barX" "$(( yStart + row ))" "$char" || return 1
+
+          __gs_text $barX $(( yStart + row )) "$char" || return 1
         done
       fi
 
       return 0
     ;;
-    #TODO: move scrollbar on directional input if it exists
+    _scroll-mouse_)
+      __gs_node contains-point -m "$id" || return 0
+    ;&
+    _scroll_)
+      shift 2
+      local direction="$1" amount="${2:-1}"
+
+      local scrollbar="${GSW_TEXTBOX_SCROLLBAR["$id"]:-false}" # :-false for safety
+      $scrollbar || return 0
+
+      local offset="${GSW_TEXTBOX_SCROLLBAR_OFFSET["$id"]}"
+      local max="${GSW_TEXTBOX_SCROLLBAR_MAX["$id"]}"
+      [[ "$amount" == "max" ]] && amount=$max
+      (( amount <= 0 )) && return 0
+
+      case _${direction}_ in
+        _up_) (( offset -= amount )) ;;
+        _down_) (( offset += amount )) ;;
+        *) return 2 ;;
+      esac
+
+      ((
+        offset > max && (offset = max),
+        offset < 0 && (offset = 0)
+      ))
+      GSW_TEXTBOX_SCROLLBAR_OFFSET["$id"]=$offset
+    ;;
     _subscribe-defaults_)
-      __gs_event subscribe "$id" enter     "__gs_event raise gstb-close-$id"
+      __gs_event subscribe "$id" enter "__gs_event raise gstb-close-$id"
       __gs_event subscribe "$id" gstb-quit-"$id" "__gs_event raise gstb-close-$id"
+
+      local scrollbar="${GSW_TEXTBOX_SCROLLBAR["$id"]:-false}" # :-false for safety
+      $scrollbar && {
+        __gs_event subscribe "$id" page-up "__gs_textbox scroll '$id' up max"
+        __gs_event subscribe "$id" page-down "__gs_textbox scroll '$id' down max"
+        __gs_event subscribe "$id" left "__gs_textbox scroll '$id' up 3"
+        __gs_event subscribe "$id" right "__gs_textbox scroll '$id' down 3"
+        __gs_event subscribe "$id" up "__gs_textbox scroll '$id' up"
+        __gs_event subscribe "$id" down "__gs_textbox scroll '$id' down"
+
+        $GS_MOUSE_ENABLED && {
+          __gs_event subscribe "$id" mouse-scroll-up "__gs_textbox scroll-mouse '$id' up 3"
+          __gs_event subscribe "$id" mouse-scroll-down "__gs_textbox scroll-mouse '$id' down 3"
+        }
+      }
+
+      return 0
     ;;
     _setup_)
       declare -gA GSW_TEXTBOX_SCROLLBAR=()
       declare -gA GSW_TEXTBOX_SCROLLBAR_OFFSET=()
-      declare -gA GSW_TEXTBOX_PADDING=()
+      declare -gA GSW_TEXTBOX_SCROLLBAR_MAX=()
+      declare -gA GSW_TEXTBOX_PADDING_X2=()
       GSW_TEXTBOX_SCROLLBAR_PADDING=2
     ;;
     *) __gs_node "$@" ;;

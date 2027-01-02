@@ -21,7 +21,6 @@ if ! declare -F __gs_{{ game.cmd_name }}_pause &>/dev/null; then
     case _${action}_ in
       _open_)
         __gs_scene_manager push $scene
-        __gs_frame save-def
         __gs_popup_menu init $scene \
           -c -l "Game Paused" \
           Resume:pause Controls:controls Quit:quit || return 1
@@ -30,8 +29,13 @@ if ! declare -F __gs_{{ game.cmd_name }}_pause &>/dev/null; then
         __gs_event subscribe $scene quit '{ export GS_EXIT=true; }'
         __gs_event subscribe $scene controls '__gs_{{ game.cmd_name }}_controls open'
         __gs_event subscribe $scene pause '__gs_{{ game.cmd_name }}_pause close'
+
+        # Render sprite only and save def (works because this is a static sprite)
+        # This saves a lot of compositing time because the menu box is an odd bottom sprite
+        __gs_popup_menu render-sprite $scene || return 1
+        __gs_frame save-def || return 1
       ;;
-      _render_) __gs_popup_menu render $scene ;;
+      _render_) __gs_popup_menu render-buttons $scene ;;
       _close_) __gs_popup_menu destroy $scene || return 1 ;&
       *) __gs_scene "$@" $scene || return 1 ;;
     esac

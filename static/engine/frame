@@ -143,13 +143,25 @@ __gs_frame() {
       (( x0 < GS_X_START )) && colStart=$(( GS_X_START - x0 ))
       (( colEnd > GS_X_END - x0 )) && colEnd=$(( GS_X_END - x0 ))
 
+      local col cell idx dest
+      local prevSrc="" prevDest="" prevResult=""
       local base=$(( y * COLUMNS + x0 ))
-      local col cell idx
+
       for (( col=colStart; col<colEnd; col++ )); do
         cell="${GSS_CELL["$sprId:$row:$col"]}"
         [[ -z "$cell" || "$cell" == ' ' ]] && continue
         idx=$(( base + col ))
-        $FUNCNAME edit-bg "$idx" "$cell" || return 1
+        dest="${GS_FRAME_CELLS[idx]}"
+
+        if [[ "$cell" == "$prevSrc" && "$dest" == "$prevDest" ]]; then
+          GS_FRAME_CELLS[idx]="$prevResult"
+        else
+          $FUNCNAME edit-bg "$idx" "$cell" || return 1
+
+          prevSrc="$cell"
+          prevDest="$dest"
+          prevResult="${GS_FRAME_CELLS[idx]}"
+        fi
       done
 
       return 0

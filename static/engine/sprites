@@ -395,11 +395,14 @@ __gs_text() {
   local reset=$'\x1b[0m'
   local ansi=""
 
+
   local char currCell idx pos prevCell
   local r g b bg lum thresh fg
-  for (( idx=0; idx<${#text}; idx++ )); do
+  local base=$(( y * COLUMNS + x ))
+
+  for (( idx=0; idx<textLen; idx++ )); do
     char="${text:idx:1}"
-    pos=$((y * COLUMNS + x + idx))
+    pos=$(( base + idx ))
     currCell="${GS_FRAME_CELLS["$pos"]}" || return 1
 
     # Determine text color (light vs. dark) smartly from target cell
